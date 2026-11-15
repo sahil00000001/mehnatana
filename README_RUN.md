@@ -111,7 +111,7 @@ downloads as an Excel file with one sheet per view.
 profile is paid for those days) or *Calculate by take-home* (enter only each person's in-hand amount). With Settings
 → Payroll rules → *Minimum-wage split* on (the default) and the state's minimum wages entered once on All companies
 → *Minimum wages*, Basic is the minimum wage and the rest is incentive. By take-home, PayCore calculates paid days
-from full-month Basic for the person's skill, fixed ESI of ₹158 for ESI-covered people and PF on Basic; incentive
+from full-month Basic for the person's skill, ESI of 0.75% of each person's ESI wages (rounded up, as the ESIC portal does) and PF on Basic; incentive
 makes take-home exactly the amount after deductions. The calculated paid days are not an attendance record and may
 be fewer even when the person worked the full month. Figures change as you type.
 

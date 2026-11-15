@@ -153,8 +153,9 @@ README §0 rule 6: where the README was unclear, the simplest behaviour that kee
   Basic was raised to the minimum wage. ESI (0.75%) and PF are on Basic (Labour Code wages: the 50% rule applies).
 - **By take-home** (page "By take-home"): the owner enters one amount per person: the net pay to be received.
   Basic is the full month's minimum wage for the person's skill, prorated by whole calendar days. PayCore chooses
-  the greatest paid-day count for which Basic less employee ESI and PF is within the amount; employee ESI is fixed
-  at ₹158 for ESI-covered people, and PF is calculated on Basic. Incentive is adjusted so net pay equals the amount
+  the greatest paid-day count for which Basic less employee ESI and PF is within the amount; employee ESI is 0.75% of
+  the person's ESI wages, rounded up, as the ESIC portal works it out (a fixed ₹158 until 15-11-2026, which is right
+  only for ₹21,000 of wages and made the payslips show more ESI than ESIC charges), and PF is calculated on Basic. Incentive is adjusted so net pay equals the amount
   after payroll deductions. The days are a calculation from the take-home amount, not an attendance record; they
   may be lower even when the person worked the full month. Legacy `Company.take_home_basic` and
   `Company.take_home_esi` values are ignored. The page starts from last month's amount.
@@ -173,6 +174,23 @@ README §0 rule 6: where the README was unclear, the simplest behaviour that kee
   Saving them works out every company's drafts in that state again.
 - With OFF, when minimum wages are entered, a line whose Basic + DA + other allowance is below the minimum for the
   days paid gets a note (and the optional check can stop the upload). The by-days page still works (salary heads).
+
+## ESI as the ESIC portal works it out (15-11-2026)
+
+Checked against the ESIC portal for October 2026 (R R Tempo Service: wages ₹1,01,131, portal employee ₹760,
+employer ₹3,287).
+
+- **Employee ESI** is 0.75% of each person's ESI wages, rounded up to the rupee, for every method, take-home too
+  (it was a fixed ₹158 there, ₹504 more than ESIC charged that month).
+- **Employer ESI for the challan** is 3.25% of the month's total ESI wages, rounded up once (the portal's way). Each
+  person's employer share on payslips and cost reports stays rounded up on its own, so those can add up to a few
+  rupees more; the ESI statement says so when it happens.
+- **ESI upload file** follows the portal's template rules: every cell is text (no commas); days are whole numbers,
+  part days rounded up; IP names keep only letters and spaces; 0 days gives reason 1, or for someone who has left
+  the leaving reason (2 left service, 3 retired, 5 expired) and the last working day dd/mm/yyyy; someone who left
+  after being paid some days is listed that month with reason 0 and no date, and the next month with 0 days, the
+  reason and the last working day. The file is .xlsx; the portal asks for .xls (save it as Excel 97-2003, or copy
+  the rows into the portal's own template). Writing .xls directly needs a new package (xlwt), not added.
 
 ## Date of leaving, leave records, attendance history, full and final settlement (15-11-2026)
 

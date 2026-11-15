@@ -109,7 +109,7 @@ class Company(TimeStamped):
     take_home_esi = models.DecimalField(
         _("ESI per person, take-home method ₹"), max_digits=8, decimal_places=0, null=True, blank=True,
         default=Decimal("158"), validators=[MinValueValidator(0), MaxValueValidator(9999)],
-        help_text=_("Legacy field; take-home ESI is fixed at ₹158 for ESI-covered people."))
+        help_text=_("Legacy field, not used: employee ESI is 0.75% of the ESI wages, as on the ESIC portal."))
     # Optional checks of the attendance sheet (see payroll/checks.py); empty = the defaults.
     sheet_checks = models.JSONField(_("attendance sheet checks"), default=dict, blank=True)
     pf_enabled = models.BooleanField(_("PF applies"), default=True)

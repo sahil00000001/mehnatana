@@ -70,8 +70,28 @@ class PayrollRun(CompanyOwned):
         totals["employer_pf"] = totals["er_eps"] + totals["er_epf"] + totals["edli"] + totals["pf_admin"]
         totals["pf_challan"] = (totals["ee_pf"] + totals["er_eps"] + totals["er_epf"] + totals["edli"]
                                 + self.pf_admin_establishment)
-        totals["esi_challan"] = totals["ee_esi"] + totals["er_esi"]
+        totals["er_esi_challan"] = self.employer_esi_for_challan(totals["esi_wage"], totals["er_esi"])
+        totals["esi_challan"] = totals["ee_esi"] + totals["er_esi_challan"]
         return totals
+
+    def esi_er_rate(self):
+        """Employer ESI rate (%) of this month: as saved when it was worked out, else from the rate tables."""
+        value = (self.rates_snapshot or {}).get("values", {}).get("ESI_ER_RATE")
+        if value is None:
+            from statutory.rates import value_on
+
+            value = value_on("ESI_ER_RATE", self.month_end)
+        return Decimal(str(value)) if value is not None else None
+
+    def employer_esi_for_challan(self, esi_wages, per_person_total):
+        """Employer ESI as the ESIC portal works it out: the rate on the month's total ESI wages, rounded up once.
+        (Each person's share on the payslip is rounded up on its own, so those can add up to a few rupees more.)"""
+        from payroll import engine
+
+        rate = self.esi_er_rate()
+        if rate is None or not esi_wages:
+            return per_person_total
+        return engine.rupee_up(engine.pct(esi_wages, rate))
 
 
 class PayrollLine(CompanyOwned):

@@ -60,7 +60,7 @@
   <tbody>
     {% if esi_on %}
     <tr><th>{% translate "Employee ESI" %}</th><td class="num">{{ last_totals.ee_esi|inr }}</td></tr>
-    <tr><th>{% translate "Employer ESI" %}</th><td class="num">{{ last_totals.er_esi|inr }}</td></tr>
+    <tr><th>{% translate "Employer ESI" %}</th><td class="num">{{ last_totals.er_esi_challan|inr }}</td></tr>
     <tr class="total"><td>{% translate "ESI challan total" %}</td><td class="num">{{ last_totals.esi_challan|inr }}</td></tr>
     {% endif %}
     <tr><th>{% translate "Professional tax" %}</th><td class="num">{{ last_totals.pt|inr }}</td></tr>

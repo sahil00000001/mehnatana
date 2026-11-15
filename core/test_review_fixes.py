@@ -2,7 +2,6 @@
 from datetime import date
 from decimal import Decimal as D
 from io import BytesIO
-from types import SimpleNamespace
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import SimpleTestCase
@@ -15,7 +14,7 @@ from employees.models import Employee
 from payroll import engine, service
 from payroll.models import PayrollRun
 from payroll.tests.reference import ref_rates
-from reports.views import _esi_rows
+from reports.views import _leaving_code
 
 
 class TwoTabsTest(DemoTestCase):
@@ -166,8 +165,5 @@ class SmallFixesTest(DemoTestCase):
         self.assertNotIn("Upload its sheet again", text)
 
     def test_esi_reason_codes_for_leavers(self):
-        def line(reason):
-            return SimpleNamespace(emp_snapshot={"esic_ip_no": "1", "dol": "15-11-2026", "leaving_reason": reason},
-                                   paid_days=D(15), warnings=["LEFT_THIS_MONTH"], esi_wage=D(1000), name="X")
-
-        self.assertEqual([r[4] for r in _esi_rows([line("Resigned"), line("Retired"), line("Deceased")])], [2, 3, 5])
+        self.assertEqual([_leaving_code(r) for r in ("Resigned", "Retired", "Deceased", "Terminated", "")],
+                         [2, 3, 5, 2, 2])

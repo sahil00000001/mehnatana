@@ -47,15 +47,18 @@ class FinalisedMonthTest(DemoTestCase):
         self.assertNotContains(response, "Generate UAN")
 
     def test_esi_statement_and_file(self):
-        self.assertContains(self.client.get(reverse("reports:esi", args=[NOV])), "1,683")
+        statement = self.client.get(reverse("reports:esi", args=[NOV]))
+        # As the ESIC portal: employee 316 (each rounded up) + employer 3.25% of ₹42,000 once = 1,365 (not 1,367).
+        self.assertContains(statement, "1,681")
+        self.assertContains(statement, "3.25% of the total ESI wages ₹42,000, rounded up once = ₹1,365")
         response = self.client.get(reverse("reports:esi_file", args=[NOV]))
         self.assertIn('filename="ESI_SRKS_202611.xlsx"', response["Content-Disposition"])
         rows = sheet_rows(response)
         self.assertEqual(rows[0][0], "IP Number")
         by_ip = {r[0]: r for r in rows[1:]}
         self.assertEqual(sorted(by_ip), ["1234567801", "1234567802", "1234567805", "1234567806"])
-        self.assertEqual(by_ip["1234567802"][1:5], ["Sunita Devi", 27, 9000, 0])
-        self.assertEqual(by_ip["1234567806"][2:5], [15, 4500, 0])
+        self.assertEqual(by_ip["1234567802"][1:6], ["Sunita Devi", "27", "9000", "0", None])  # all text
+        self.assertEqual(by_ip["1234567806"][2:5], ["15", "4500", "0"])
 
     def test_register_totals(self):
         response = self.client.get(reverse("reports:register", args=[NOV]))
@@ -110,7 +113,7 @@ class FinalisedMonthTest(DemoTestCase):
         self.assertContains(self.client.get(home + "?view=ctc"), "3,15,481")
         response = self.client.get(home)
         self.assertContains(response, "29,252")  # PF challan
-        self.assertContains(response, "1,683")  # ESI challan
+        self.assertContains(response, "1,681")  # ESI challan, employer share on the total ESI wages
         self.assertContains(response, "December 2026")  # next month to work on
 
     def test_statements_render(self):

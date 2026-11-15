@@ -1,0 +1,53 @@
+# Manual only (GitHub → Actions → Correct take-home ESI → Run workflow): one-off correction of employee ESI in
+# months worked out by take-home (it was a fixed Rs 158 a person). Finalised months keep their paid days, wages and
+# take-home; draft months are worked out again. Choose "dry-run" first: it only shows what would change.
+# See `python manage.py fix_take_home_esi --help`.
+name: Correct take-home ESI
+
+on:
+  workflow_dispatch:
+    inputs:
+      company:
+        description: "Company code (leave empty for every company)"
+        type: string
+        required: false
+        default: ""
+      mode:
+        description: "dry-run shows what would change; apply changes it"
+        type: choice
+        options: [dry-run, apply]
+        default: dry-run
+
+concurrency:
+  group: database
+  cancel-in-progress: false
+
+jobs:
+  fix-esi:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Correct take-home ESI on the live database
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          POSTGRES_SCHEMA: mehnatana
+          DEBUG: "False"
+          SECRET_KEY: fix-esi-only-not-used-for-requests
+          FILE_STORAGE: database
+          COMPANY: ${{ inputs.company }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then echo "DATABASE_URL secret is not set."; exit 1; fi
+          args=()
+          if [ -n "$COMPANY" ]; then args+=(--company "$COMPANY"); fi
+          case "$MODE" in
+            dry-run) args+=(--dry-run) ;;
+            apply) ;;
+            *) echo "Unknown mode: $MODE"; exit 1 ;;
+          esac
+          python manage.py fix_take_home_esi "${args[@]}"

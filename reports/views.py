@@ -5,7 +5,7 @@ nothing here recalculates salary.
 """
 from datetime import date, datetime
 from urllib.parse import urlencode
-from decimal import ROUND_FLOOR, Decimal as D
+from decimal import ROUND_CEILING, Decimal as D
 
 from django.conf import settings
 from django.contrib import messages
@@ -349,24 +349,63 @@ def ecr(request, month):
 
 ESI_HEADERS = ["IP Number", "IP Name", "No. of Days for which wages paid/payable", "Total Monthly Wages",
                "Reason Code for Zero working days", "Last Working Day"]
+# ESIC reason codes for a person who has left: 2 left service, 3 retired, 5 expired (deceased).
 ESI_LEAVING_CODES = {"Retired": 3, "Deceased": 5}
 
 
-def _esi_rows(lines):
+def _esi_name(name):
+    """ESIC accepts only letters and spaces in the IP name (Mohd. Arif -> Mohd Arif)."""
+    return " ".join("".join(ch if ch.isalpha() else " " for ch in name or "").split())
+
+
+def _esi_date(day):
+    return day.strftime("%d/%m/%Y")
+
+
+def _leaving_code(reason):
+    return ESI_LEAVING_CODES.get(reason or "", 2)
+
+
+def _esi_rows(run, lines):
+    """Rows of the ESIC monthly contribution file, by the ESIC rules:
+    - days are whole numbers, part days rounded up;
+    - 0 days: reason code; the last working day only for someone who has left (2, 3, 5), with 0 days;
+    - someone who left during the month and was paid for some days: reason 0 and no date that month; next month
+      they are listed with 0 days, the reason and the last working day, so that ESIC removes them;
+    - every cell is text (no commas), as ESIC asks."""
     rows = []
     for l in lines:
         s = l.emp_snapshot
-        days = int(D(l.paid_days).to_integral_value(rounding=ROUND_FLOOR))
-        last_day = ""
-        if "LEFT_THIS_MONTH" in (l.warnings or []) and s.get("dol"):
-            # ESIC reason codes: 2 left service, 3 retired, 5 expired (deceased)
-            reason = ESI_LEAVING_CODES.get(s.get("leaving_reason", ""), 2)
-            last_day = s["dol"].replace("-", "/")
-        elif days == 0:
-            reason = 1
-        else:
-            reason = 0
-        rows.append([s.get("esic_ip_no", ""), l.name, days, _n(l.esi_wage), reason, last_day])
+        days = int(D(l.paid_days).to_integral_value(rounding=ROUND_CEILING))
+        wages = int(engine.rupee(l.esi_wage)) if days else 0
+        reason, last_day = 0, ""
+        if days == 0:
+            dol = l.employee.date_of_leaving
+            if dol and dol <= run.month_end:
+                reason, last_day = _leaving_code(l.employee.leaving_reason), _esi_date(dol)
+            else:
+                reason = 1
+        rows.append([s.get("esic_ip_no", ""), _esi_name(l.name), str(days), str(wages), str(reason), last_day])
+    rows += _esi_leavers_from_last_month(run, lines)
+    return rows
+
+
+def _esi_leavers_from_last_month(run, lines):
+    """People who left last month after being paid for some days: this month they are listed with 0 days, the
+    reason and the last working day (ESIC keeps them on the employer's list until then)."""
+    previous = PayrollRun.objects.filter(company=run.company, month=add_months(run.month, -1)).first()
+    if previous is None:
+        return []
+    here = {l.employee_id for l in lines}
+    rows = []
+    for l in _lines(previous):
+        emp = l.employee
+        dol = emp.date_of_leaving
+        ip = (l.emp_snapshot.get("esic_ip_no") or emp.esic_ip_no or "").strip()
+        if (emp.pk in here or not l.esi_covered or not queries.IP_RE.match(ip) or not dol
+                or not (previous.month <= dol <= previous.month_end) or l.paid_days <= 0):
+            continue
+        rows.append([ip, _esi_name(l.name), "0", "0", str(_leaving_code(emp.leaving_reason)), _esi_date(dol)])
     return rows
 
 
@@ -377,11 +416,14 @@ def esi_file(request, month):
     if blocked:
         return blocked
     included, _missing = queries.esi_members(_lines(run))
-    wb = table_workbook("ESI", ESI_HEADERS, _esi_rows(included), money_columns=["Total Monthly Wages"],
-                        widths={"IP Number": 14, "IP Name": 26})
+    wb = table_workbook("ESI", ESI_HEADERS, _esi_rows(run, included),
+                        widths={"IP Number": 14, "IP Name": 26, "No. of Days for which wages paid/payable": 16,
+                                "Total Monthly Wages": 14, "Reason Code for Zero working days": 16,
+                                "Last Working Day": 14})
     ws = wb.active
-    for row in ws.iter_rows(min_row=2, max_col=1):
-        row[0].number_format = "@"  # keep IP numbers as text
+    for row in ws.iter_rows(min_row=2):
+        for cell in row:
+            cell.number_format = "@"  # ESIC asks for every column as text
     return xlsx_response(wb, f"ESI_{run.company.code}_{run.month:%Y%m}.xlsx")
 
 
@@ -469,6 +511,10 @@ def esi(request, month):
     covered = [l for l in all_lines if l.esi_covered]
     _included, missing = queries.esi_members(all_lines)
     totals = {f: sum((getattr(l, f) for l in covered), ZERO) for f in ("esi_wage", "ee_esi", "er_esi")}
+    # The challan as the ESIC portal works it out: employee shares as on the payslips (each rounded up), the
+    # employer share on the total ESI wages, rounded up once.
+    totals["er_challan"] = run.employer_esi_for_challan(totals["esi_wage"], totals["er_esi"])
+    challan_total = totals["ee_esi"] + totals["er_challan"]
     if _wants_xlsx(request):
         if blocked := _files_need_final(request, run):
             return blocked
@@ -479,11 +525,17 @@ def esi(request, month):
                             money_columns=["ESI wages", "Employee ESI", "Employer ESI"],
                             totals=["", "", "Total", "", _n(totals["esi_wage"]), _n(totals["ee_esi"]),
                                     _n(totals["er_esi"])], widths={"Name": 24})
+        ws = wb.active
+        ws.append([])
+        ws.append(["", "", "Employer ESI for the challan (on total ESI wages, rounded once)", "", "", "",
+                   _n(totals["er_challan"])])
+        ws.append(["", "", "ESI challan total", "", "", "", _n(challan_total)])
         return xlsx_response(wb, f"{run.company.code}_esi_{run.month:%Y-%m}.xlsx")
     return page(
         request, "reports/esi.html", _("ESI statement — %(month)s") % {"month": run.label},
         _("ESI for each covered employee and the challan total. Download the ESI file to upload on the ESIC portal."),
-        run=run, lines=covered, totals=totals, challan_total=totals["ee_esi"] + totals["er_esi"], missing=missing,
+        run=run, lines=covered, totals=totals, challan_total=challan_total, missing=missing,
+        er_rate=run.esi_er_rate(),
     )
 
 

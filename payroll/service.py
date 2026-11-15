@@ -334,12 +334,16 @@ def split_by_days(ctx, emp, row):
     return _engine_line(ctx, emp, structure, structure, inp), structure, monthly < wage
 
 
-def match_take_home(ctx, emp, row):
+def match_take_home(ctx, emp, row, paid_days=None):
     """Derive paid days from the amount, then make net pay exactly that amount.
+
+    paid_days: keep these days instead of working them out (correcting a month already finalised and filed).
 
     The monthly Basic is the employee's skill minimum wage. Whole calendar days are
     reduced until Basic less employee ESI and PF fits the target; incentive covers
-    the remaining net-pay gap. ESI and PF are kept on their fixed take-home bases.
+    the remaining net-pay gap. PF is on Basic; employee ESI is 0.75% of the person's
+    ESI wages, rounded up, exactly as the ESIC portal works it out (it was a fixed
+    ₹158 until 15-11-2026, which is right only for ₹21,000 of wages).
     """
     full, target = ctx.minimum_wage(emp), row.take_home
     if not full:
@@ -349,7 +353,6 @@ def match_take_home(ctx, emp, row):
     dim = D(engine.days_in_month(y, m))
     employed = days_employed(emp, ctx.month)
     person = engine_employee(emp)
-    fixed_esi = D("158")
     if target == ZERO:
         row.ot_hours = ZERO
         row.ot_amount = None
@@ -369,7 +372,6 @@ def match_take_home(ctx, emp, row):
         inp = used_row.to_engine()
         inp.basic = engine.rupee(full * D(paid_days) / dim)
         inp.pf_wage_override = inp.basic
-        inp.ee_esi = fixed_esi
         inp.incentive = incentive
         inp.increment = ZERO
         settings = ctx.settings
@@ -389,12 +391,13 @@ def match_take_home(ctx, emp, row):
 
     # Choose the greatest whole-day count whose Basic after employee ESI/PF does
     # not exceed the owner's amount. Attendance is not an input to this method.
-    for paid_days in range(employed, -1, -1):
-        base, _structure, _used_row = run(ZERO, paid_days, contributions_only=True)
-        if base is not None and base.basic - base.ee_esi - base.ee_pf <= target:
-            break
-    else:
-        paid_days = 0
+    if paid_days is None:
+        for paid_days in range(employed, -1, -1):
+            base, _structure, _used_row = run(ZERO, paid_days, contributions_only=True)
+            if base is not None and base.basic - base.ee_esi - base.ee_pf <= target:
+                break
+        else:
+            paid_days = 0
 
     line, structure, used_row = run(ZERO, paid_days)
     if line is not None and line.net_pay > target:
@@ -1109,6 +1112,57 @@ def delete_run(run, request=None):
         run.delete()
         transaction.on_commit(lambda: [storage.delete(name) for name in files])
     return summary, recalculate_drafts(run.company)
+
+
+ESI_CORRECTION_NOTE = ("Employee ESI corrected to 0.75% of each person's ESI wages, as on the ESIC portal (it was a "
+                       "fixed Rs 158 by take-home). Paid days, Basic, ESI wages and take-home are as before.")
+
+
+def correct_take_home_esi(run):
+    """A finalised month worked out by take-home with the old fixed ₹158 employee ESI: put the correct ESI (0.75% of
+    each person's ESI wages, rounded up) and adjust the incentive so the take-home stays exactly the same.
+
+    Everything filed or paid stays as it was: paid days, Basic, ESI wages, PF, professional tax, income tax and
+    take-home. A line where that is not possible is left unchanged and reported. Returns (changed, skipped):
+    changed = [(line, old employee ESI)], skipped = [(line, why)]."""
+    ctx = RunContext(run.company, run.month)
+    changed, skipped = [], []
+    for line in run.lines.select_related("employee").order_by("employee__emp_code"):
+        if line.take_home is None or not line.esi_covered:
+            continue
+        row = RowInput.from_line(line)
+        try:
+            result, used, used_row, exact = match_take_home(ctx, line.employee, row, paid_days=line.paid_days)
+        except (PayrollError, ValueError) as exc:
+            skipped.append((line, str(exc)))
+            continue
+        if result.ee_esi == line.ee_esi:
+            continue
+        kept = {"paid days": (result.paid_days, line.paid_days), "Basic": (result.basic, line.earned_basic),
+                "ESI wages": (result.esi_wage, line.esi_wage), "PF": (result.ee_pf, line.ee_pf),
+                "professional tax": (result.pt, line.pt), "income tax": (result.tds, line.tds),
+                "take-home": (result.net_pay, line.net_pay)}
+        moved = [name for name, (new, old) in kept.items() if D(new) != D(old)]
+        if moved or not exact:
+            skipped.append((line, "would change " + ", ".join(moved or ["take-home"])))
+            continue
+        old_esi = line.ee_esi
+        for field_name in ("incentive_pay", "gross", "code_wages", "ee_esi", "er_esi", "total_deductions",
+                           "employer_cost"):
+            setattr(line, field_name, getattr(result, LINE_RESULT_FIELDS[field_name]))
+        line.save(update_fields=["incentive_pay", "gross", "code_wages", "ee_esi", "er_esi", "total_deductions",
+                                 "employer_cost", "updated_at"])
+        changed.append((line, old_esi))
+    if changed:
+        run.revision_no += 1
+        run.reopen_reason = ESI_CORRECTION_NOTE
+        run.save(update_fields=["revision_no", "reopen_reason", "updated_at"])
+        audit(None, "payroll.esi_correction", run, {
+            "month": str(run.month), "revision_no": run.revision_no,
+            "employees": [l.code for l, _old in changed],
+            "employee_esi_before": sum((old for _l, old in changed), ZERO),
+            "employee_esi_after": sum((l.ee_esi for l, _old in changed), ZERO)}, company=run.company)
+    return changed, skipped
 
 
 def recalculate_drafts(company):

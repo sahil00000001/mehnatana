@@ -17,10 +17,11 @@
 <table class="ledger details">
   <tbody>
     <tr><th>{% translate "Employee ESI" %}</th><td class="num">{{ totals.ee_esi|inr }}</td></tr>
-    <tr><th>{% translate "Employer ESI" %}</th><td class="num">{{ totals.er_esi|inr }}</td></tr>
+    <tr><th>{% translate "Employer ESI" %}</th><td class="num">{{ totals.er_challan|inr }}</td></tr>
     <tr class="total"><td>{% translate "ESI challan total" %}</td><td class="num">{{ challan_total|inr }}</td></tr>
   </tbody>
 </table>
+{% if totals.er_challan != totals.er_esi %}<p class="muted small">{% blocktranslate with rate=er_rate|num wages=totals.esi_wage|inr er=totals.er_challan|inr each=totals.er_esi|inr %}Employer ESI is worked out the way the ESIC portal does it: {{ rate }}% of the total ESI wages ₹{{ wages }}, rounded up once = ₹{{ er }}. The amounts for each person below are each rounded up, so they add up to ₹{{ each }}.{% endblocktranslate %}</p>{% endif %}
 
 {% if lines %}
 <div class="table-wrap">

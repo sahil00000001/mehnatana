@@ -113,7 +113,7 @@ class TakeHomePageTest(SplitCase):
         MinimumWage.objects.update(unskilled=D(20358))
 
     def test_the_owners_list(self):
-        """A 31-day month, unskilled minimum wage Rs 20,358, fixed ESI and no PF for E002."""
+        """A 31-day month, unskilled minimum wage Rs 20,358, ESI 0.75% of ESI wages and no PF for E002."""
         self.set_up_owner_list()
         self.assertContains(self.client.get(reverse("payroll:month", args=[DEC])), "Calculate by take-home")
         page = self.client.get(self.url(DEC))
@@ -122,7 +122,7 @@ class TakeHomePageTest(SplitCase):
         self.post(DEC, pay_E002="12000", days_E002="31")
         e2 = self.line("E002", DEC)
         self.assertEqual((e2.paid_days, e2.earned_basic, e2.ee_esi, e2.ee_pf, e2.incentive_pay, e2.net_pay),
-                         (D(18), D(11821), D(158), D(0), D(337), D(12000)))
+                         (D(18), D(11821), D(89), D(0), D(268), D(12000)))  # ESI 0.75% of 11,821, rounded up
         self.assertIn("DAYS_REDUCED", e2.warnings)
         self.assertContains(self.client.get(self.url(DEC)), "Paid days set to 18 of 31")
         self.assertContains(self.client.get(reverse("payroll:month", args=[DEC])),
@@ -134,8 +134,9 @@ class TakeHomePageTest(SplitCase):
         # E001 is PF-covered in the owner-list setup; its PF stays on Basic even if incentive is large.
         self.post(DEC, pay_E001="12000")
         e1 = self.line("E001", DEC)
+        # 21 days would leave 13,791 - ESI 104 - PF 1,655 = 12,032 in hand, more than 12,000: so 20 days.
         self.assertEqual((e1.paid_days, e1.earned_basic, e1.ee_esi, e1.ee_pf, e1.net_pay),
-                         (D(21), D(13791), D(158), D(1655), D(12000)))
+                         (D(20), D(13134), D(99), D(1576), D(12000)))
         self.post(DEC, pay_E001="40000")
         self.assertEqual(self.line("E001", DEC).ee_pf, D(2443))
 
@@ -166,17 +167,17 @@ class TakeHomePageTest(SplitCase):
         self.assertContains(page, "js/entry.js")  # the figures change as you type
         self.post(pay_E005="22000")
         e5 = self.line("E005")
-        self.assertEqual((e5.paid_days, e5.net_pay, e5.take_home, e5.ee_esi), (D(30), D(22000), D(22000), D(158)))
+        self.assertEqual((e5.paid_days, e5.net_pay, e5.take_home, e5.ee_esi), (D(30), D(22000), D(22000), D(128)))
         self.assertEqual(e5.earned_basic, D(17000))
         self.assertEqual(self.employee("E005").structure_on(NOV).gross, D(20000))  # monthly salary not changed
 
-    def test_empty_esi_setting_still_uses_fixed_amount(self):
-        self.srks.take_home_esi = None
+    def test_esi_is_on_the_wages_as_on_the_esic_portal(self):
+        self.srks.take_home_esi = D(158)  # the legacy fixed amount is not used
         self.srks.save()
         self.post(pay_E005="22000")
         e5 = self.line("E005")
         self.assertEqual(e5.net_pay, D(22000))
-        self.assertEqual(e5.ee_esi, D(158))
+        self.assertEqual((e5.esi_wage, e5.ee_esi), (D(17000), D(128)))  # 0.75% of 17,000 = 127.50, rounded up
 
     def test_next_month_starts_from_last_months_amounts(self):
         self.post(pay_E005="22000")
@@ -318,7 +319,7 @@ class LivePreviewTest(SplitCase):
         before = self.line("E002").net_pay
         data = self.preview(method="take-home", emp=e2.pk, days="27", pay="16000").json()
         self.assertTrue(data["ok"])
-        self.assertEqual((data["figures"]["net_pay"], data["figures"]["ee_esi"]), (16000, 158))
+        self.assertEqual((data["figures"]["net_pay"], data["figures"]["ee_esi"]), (16000, 117))  # 0.75% of 15,500
         self.assertEqual(data["figures"]["paid_days"], "30")
         self.assertEqual(data["figures"]["gross"], data["figures"]["basic"] + data["figures"]["incentive"])
         data = self.preview(method="days", emp=e2.pk, days="15").json()
