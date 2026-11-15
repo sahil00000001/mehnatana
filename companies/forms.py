@@ -156,6 +156,24 @@ class PayslipDesignForm(ModelErrorsOnPage, forms.ModelForm):
         }
 
 
+class LeaveRulesForm(ModelErrorsOnPage, forms.ModelForm):
+    class Meta:
+        model = Company
+        fields = ["leave_rule", "leave_days_per_year", "leave_carry_forward_limit"]
+        widgets = {"leave_rule": forms.RadioSelect}
+        help_texts = {
+            "leave_rule": _("The Labour Code gives a worker 1 day of paid leave for every 20 days worked. Your "
+                            "state's shops law or your own policy may give more: choose a fixed number of days."),
+        }
+
+    def clean(self):
+        data = super().clean()
+        if data.get("leave_rule") != Company.LeaveRule.FIXED and not data.get("leave_days_per_year"):
+            data["leave_days_per_year"] = self.instance.leave_days_per_year or 12
+            self.errors.pop("leave_days_per_year", None)
+        return data
+
+
 class OpeningBalanceForm(forms.Form):
     ytd_gross = whole_rupees(_("Gross paid this year before the start month ₹"),
                              help_text=_("From April until the month before you started using the app."))

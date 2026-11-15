@@ -70,6 +70,8 @@ INSTALLED_APPS = [
     "excel_io",
     "reports",
     "letters",
+    "leave",
+    "settlements",
 ]
 
 MIDDLEWARE = [

@@ -1,0 +1,21 @@
+{% extends "base.html" %}{% load i18n mtn %}
+{% block content %}
+{% if emp.date_of_leaving %}
+<div class="box">
+  <p>{% blocktranslate with name=emp.full_name d=emp.date_of_leaving|dmy %}{{ name }} left on {{ d }}. PayCore fills in what it can work out from the records:{% endblocktranslate %}</p>
+  <ul>
+    <li>{% translate "salary of finalised months not marked paid yet;" %}</li>
+    <li>{% translate "gratuity, if due (after 5 years of service; 1 year for a fixed-term employee);" %}</li>
+    <li>{% translate "leave encashment, from the leave balance on the last working day;" %}</li>
+    <li>{% translate "advance still to be recovered." %}</li>
+  </ul>
+  <p>{% translate "You add bonus, overtime, reimbursements, notice pay and anything else, and can change every amount." %}</p>
+  <form method="post">{% csrf_token %}
+    <button type="submit" class="btn btn-primary">{% translate "Start the full and final settlement" %}</button>
+    <a href="{% url 'employees:detail' emp.pk %}">{% translate "Go back" %}</a></form>
+</div>
+{% else %}
+<div class="msg msg-warning">{% translate "Set the date of leaving first. The settlement is made when the person leaves." %}</div>
+<p><a class="btn" href="{% url 'employees:relieve' emp.pk %}">{% translate "Set date of leaving" %}</a></p>
+{% endif %}
+{% endblock %}

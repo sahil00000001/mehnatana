@@ -93,6 +93,17 @@ def staff_notices(company, today):
                               "name": emp.full_name, "date": fmt_date(emp.date_of_leaving)},
                           detail=_("pay final dues within 2 working days"),
                           url=reverse("employees:detail", args=[emp.pk])))
+    # Left in the last 60 days without a settled full and final settlement (older ones: Settlements page).
+    unsettled = (Employee.objects.filter(company=company, date_of_leaving__lt=today,
+                                         date_of_leaving__gte=today - timedelta(days=60))
+                 .exclude(settlements__status="SETTLED"))
+    for emp in unsettled:
+        days = (today - emp.date_of_leaving).days
+        out.append(Notice(level="urgent" if days > 2 else "soon", kind="staff", when=emp.date_of_leaving,
+                          text=_("Full and final settlement of %(name)s (left %(date)s)") % {
+                              "name": emp.full_name, "date": fmt_date(emp.date_of_leaving)},
+                          detail=_("final dues are due within 2 working days of leaving"),
+                          url=reverse("settlements:for_employee", args=[emp.pk])))
     if company.probation_months:
         on_probation = Employee.objects.filter(company=company, status=Employee.Status.ACTIVE,
                                                employment_type=Employee.EmploymentType.PROBATION)

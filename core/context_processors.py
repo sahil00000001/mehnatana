@@ -12,7 +12,8 @@ logger = logging.getLogger(__name__)
 MENU = [
     ("companies", _("All companies"), "portal:list", ("/companies/",)),
     ("home", _("Home"), "home", ("/notices/",)),
-    ("employees", _("Employees"), "employees:list", ("/employees/", "/organisation/", "/advances/", "/letters/")),
+    ("employees", _("Employees"), "employees:list", ("/employees/", "/organisation/", "/advances/", "/letters/",
+                                                                     "/leave/", "/settlements/")),
     ("salary", _("Monthly Salary"), "payroll:months", ("/salary/",)),
     ("reports", _("Reports"), "reports:index", ("/reports/",)),
     ("settings", _("Settings"), "companies:index", ("/settings/", "/departments/", "/designations/", "/password/change/")),

@@ -1,0 +1,71 @@
+{% extends "base.html" %}{% load i18n mtn %}
+{% block content %}
+<form method="get" class="no-print box">
+  <div class="inline-fields">
+    <div class="field"><label for="id_from">{% translate "From month" %}</label><input type="month" name="from" id="id_from" value="{{ start|date:'Y-m' }}"></div>
+    <div class="field"><label for="id_to">{% translate "To month" %}</label><input type="month" name="to" id="id_to" value="{{ end|date:'Y-m' }}"></div>
+    <div class="field"><label for="id_staff">{% translate "Staff" %}</label>
+      <select name="staff" id="id_staff">{% for key, label in staff_choices %}<option value="{{ key }}"{% if key == staff %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    {% if departments %}<div class="field"><label for="id_dept">{% translate "Department" %}</label>
+      <select name="dept" id="id_dept"><option value="">{% translate "All" %}</option>{% for d in departments %}<option value="{{ d.pk }}"{% if d.pk|stringformat:'s' == dept %} selected{% endif %}>{{ d.name }}</option>{% endfor %}</select></div>{% endif %}
+    <div class="field"><label for="id_employee">{% translate "Person" %}</label>
+      <select name="employee" id="id_employee"><option value="">{% translate "Everyone" %}</option>{% for e in everyone %}<option value="{{ e.pk }}"{% if e.pk|stringformat:'s' == chosen %} selected{% endif %}>{{ e.emp_code }} {{ e.full_name }}{% if e.date_of_leaving %} ({% translate "left" %}){% endif %}</option>{% endfor %}</select></div>
+    <button type="submit" class="btn">{% translate "Show" %}</button>
+  </div>
+  <p class="small">{% translate "Quick:" %} {% for label, a, b in quick %}<a href="?from={{ a|date:'Y-m' }}&amp;to={{ b|date:'Y-m' }}&amp;staff={{ staff }}{% if dept %}&amp;dept={{ dept }}{% endif %}{% if chosen %}&amp;employee={{ chosen }}{% endif %}">{{ label }}</a>{% if not forloop.last %} · {% endif %}{% endfor %}</p>
+</form>
+<div class="actions no-print">
+  <button type="button" class="btn js-only" data-print>{% translate "Print" %}</button>
+  <a class="btn" href="{% querystring format='xlsx' %}">{% translate "Download Excel" %}</a>
+  <a href="{% url 'leave:balances' %}">{% translate "Leave records" %}</a>
+</div>
+
+<h2>{{ period }}{% if person %} — {{ person.full_name }}{% endif %}</h2>
+{% if drafts %}<div class="msg msg-info">{% blocktranslate count n=drafts|length %}Not finalised yet (can still change): {% plural %}Not finalised yet (can still change): {% endblocktranslate %}{% for m in drafts %}{{ m|month_label }}{% if not forloop.last %}, {% endif %}{% endfor %}.</div>{% endif %}
+{% if missing %}<p class="muted small">{% translate "No salary month in PayCore for:" %} {% for m in missing %}{{ m|month_label }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+
+{% if person and rows %}
+{% with r=rows.0 %}
+<div class="table-wrap">
+<table class="ledger compact">
+  <thead><tr><th>{% translate "Month" %}</th><th class="num">{% translate "Working days" %}</th><th class="num">{% translate "Present" %}</th>
+    <th class="num">{% translate "Paid leave" %}</th><th class="num">{% translate "Weekly off + holidays" %}</th><th class="num">{% translate "Absent (LOP)" %}</th>
+    <th class="num">{% translate "Paid days" %}</th><th class="num">{% translate "OT hours" %}</th><th>{% translate "Note" %}</th></tr></thead>
+  <tbody>{% for m in r.months %}
+    <tr><td class="nowrap">{{ m.month|month_label }}</td><td class="num">{{ m.working_days }}</td><td class="num">{{ m.present|num }}</td>
+      <td class="num">{{ m.paid_leave|num }}</td><td class="num">{{ m.week_off_holiday|num }}</td><td class="num">{{ m.lop|num }}</td>
+      <td class="num">{{ m.paid_days|num }}</td><td class="num">{{ m.ot_hours|num }}</td>
+      <td class="small">{% if m.draft %}<span class="tag">{% translate "Draft" %}</span> {% endif %}{% if m.take_home %}{% translate "Paid days calculated from take-home" %} {% endif %}{{ m.line.remarks }}</td></tr>
+  {% endfor %}</tbody>
+  <tfoot><tr class="totals"><th>{% translate "Total" %}</th><td class="num">{{ r.working_days }}</td><td class="num">{{ r.present|num }}</td><td class="num">{{ r.paid_leave|num }}</td>
+    <td class="num">{{ r.week_off_holiday|num }}</td><td class="num">{{ r.lop|num }}</td><td class="num">{{ r.paid_days|num }}</td><td class="num">{{ r.ot_hours|num }}</td><td></td></tr></tfoot>
+</table>
+</div>
+<p><a href="{% url 'reports:employee_history' person.pk %}">{% blocktranslate with name=person.full_name %}Complete history and leave of {{ name }}{% endblocktranslate %}</a></p>
+{% endwith %}
+{% else %}
+<div class="table-wrap">
+<table class="ledger compact">
+  <thead><tr><th>{% translate "Code" %}</th><th>{% translate "Name" %}</th>{% if not single %}<th class="num">{% translate "Months" %}</th>{% endif %}
+    <th class="num">{% translate "Working days" %}</th><th class="num">{% translate "Present" %}</th><th class="num">{% translate "Paid leave" %}</th>
+    <th class="num">{% translate "Weekly off + holidays" %}</th><th class="num">{% translate "Absent (LOP)" %}</th><th class="num">{% translate "Paid days" %}</th>
+    <th class="num">{% translate "OT hours" %}</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr><td>{{ r.emp.emp_code }}</td>
+      <td class="nowrap"><a href="{% url 'reports:employee_history' r.emp.pk %}">{{ r.emp.full_name }}</a>{% if r.emp.date_of_leaving %}<div class="muted small">{% blocktranslate with d=r.emp.date_of_leaving|dmy %}Left {{ d }}{% endblocktranslate %}</div>{% endif %}{% if r.take_home %}<div class="muted small">{% translate "Some paid days calculated from take-home" %}</div>{% endif %}</td>
+      {% if not single %}<td class="num">{{ r.month_count }}</td>{% endif %}
+      <td class="num">{{ r.working_days }}</td><td class="num">{{ r.present|num }}</td><td class="num">{{ r.paid_leave|num }}</td>
+      <td class="num">{{ r.week_off_holiday|num }}</td><td class="num">{{ r.lop|num }}</td><td class="num strong">{{ r.paid_days|num }}</td><td class="num">{{ r.ot_hours|num }}</td></tr>
+  {% empty %}
+    <tr><td colspan="10">{% translate "No attendance for these months." %}</td></tr>
+  {% endfor %}
+  </tbody>
+  {% if rows %}<tfoot><tr class="totals"><th colspan="{% if single %}2{% else %}3{% endif %}">{% translate "Total" %}</th>
+    <td class="num">{{ totals.working_days }}</td><td class="num">{{ totals.present|num }}</td><td class="num">{{ totals.paid_leave|num }}</td>
+    <td class="num">{{ totals.week_off_holiday|num }}</td><td class="num">{{ totals.lop|num }}</td><td class="num">{{ totals.paid_days|num }}</td><td class="num">{{ totals.ot_hours|num }}</td></tr></tfoot>{% endif %}
+</table>
+</div>
+{% endif %}
+<p class="muted small">{% translate "Working days are the days of the month the person was employed, less weekly offs. Absent (LOP) is the days not paid. The Excel file also has each person month by month." %}</p>
+{% endblock %}

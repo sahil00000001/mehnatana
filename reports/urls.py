@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import annual, views
+from . import annual, attendance_history, views
 
 app_name = "reports"
 
@@ -26,5 +26,7 @@ urlpatterns = [
     path("reports/annual/<ty:tax_year>/", annual.annual, name="annual"),
     path("reports/advances/", views.advances, name="advances"),
     path("reports/joiners-leavers/", views.joiners_leavers, name="joiners_leavers"),
+    path("reports/attendance/", attendance_history.attendance_report, name="attendance_history"),
+    path("employees/<int:pk>/history/", attendance_history.employee_history, name="employee_history"),
     path("reports/increments/", views.increments, name="increments"),
 ]

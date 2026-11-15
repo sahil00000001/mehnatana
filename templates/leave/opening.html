@@ -1,0 +1,30 @@
+{% extends "base.html" %}{% load i18n mtn %}
+{% block content %}
+<form method="get" class="inline-fields no-print box">
+  <div class="field"><label for="id_year">{% translate "Year" %}</label>
+    <select name="year" id="id_year">{% for y in years %}<option value="{{ y }}"{% if y == year %} selected{% endif %}>{{ y }}</option>{% endfor %}</select></div>
+  <button type="submit" class="btn">{% translate "Show" %}</button>
+</form>
+<p class="muted">{% translate "Usually needed once: for the year you started using PayCore. Later years carry the balance forward by themselves." %}</p>
+{% if errors %}<div class="msg msg-error" role="alert">{% translate "Nothing was saved. Correct the rows marked in red and press Save again." %}</div>{% endif %}
+<form method="post" class="form form-wide" novalidate>
+  {% csrf_token %}<input type="hidden" name="year" value="{{ year }}">
+  <div class="table-wrap">
+  <table class="ledger compact">
+    <thead><tr><th>{% translate "Code" %}</th><th>{% translate "Name" %}</th><th>{% translate "Date of joining" %}</th>
+      <th class="num">{% blocktranslate with d=on|dmy %}Leave on {{ d }} (days){% endblocktranslate %}</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr{% if r.error %} class="row-error"{% endif %}><td>{{ r.emp.emp_code }}</td><td>{{ r.emp.full_name }}</td><td class="nowrap">{{ r.emp.date_of_joining|dmy }}</td>
+        <td class="num"><input type="text" inputmode="decimal" name="{{ r.name }}" value="{{ r.value }}" class="days-input" autocomplete="off" aria-label="{% blocktranslate with name=r.emp.full_name %}Leave of {{ name }}{% endblocktranslate %}">
+          {% if r.error %}<div class="field-error">{{ r.error }}</div>{% endif %}</td></tr>
+    {% empty %}
+      <tr><td colspan="4">{% translate "No one worked in this year." %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <div class="actions"><button type="submit" class="btn btn-primary">{% translate "Save" %}</button>
+    <a href="{% url 'leave:balances' %}?year={{ year }}">{% translate "Go back" %}</a></div>
+</form>
+{% endblock %}

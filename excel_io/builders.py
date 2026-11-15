@@ -119,6 +119,7 @@ def employee_row(emp):
         "is_pwd": _yes_no(emp.is_pwd), "pt_exempt": _yes_no(emp.pt_exempt),
         "tax_regime": {"NEW": "New", "OLD": "Old"}[emp.tax_regime],
         "old_regime_deductions_annual": as_number(emp.old_regime_deductions_annual),
+        "date_of_leaving": emp.date_of_leaving, "leaving_reason": emp.leaving_reason,
     }
     return [values[c[0]] for c in EMPLOYEE_COLUMNS]
 
@@ -128,7 +129,7 @@ EXAMPLE_EMPLOYEE = [
     "", "12, 4th Cross, Jayanagar", "Store", "Helper", "E003", "Permanent", "Unskilled",
     "Loading and arranging stock", "ABCPK1234A", "", "No", "101234567801", "1234567801", "Bank",
     "State Bank of India", "1234567801", "SBIN0001234", 12000, 0, 0, 0, 0, "Yes", "Yes", "Auto", "No", "No",
-    "New", 0,
+    "New", 0, "", "",
 ]
 
 

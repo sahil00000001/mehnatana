@@ -21,10 +21,10 @@
 {% endif %}
 
 <h2>{% translate "Recoveries" %}</h2>
-<p class="muted">{% translate "A recovery is saved when a month is finalised." %}</p>
+<p class="muted">{% translate "A recovery is saved when a month is finalised, or when a full and final settlement is settled." %}</p>
 <div class="table-wrap" style="max-width:640px"><table class="ledger">
   <thead><tr><th>{% translate "Salary month" %}</th><th class="num">{% translate "Amount ₹" %}</th></tr></thead>
-  <tbody>{% for r in recoveries %}<tr><td>{{ r.month|month_label }}</td><td class="num">{{ r.amount|inr }}</td></tr>
+  <tbody>{% for r in recoveries %}<tr><td>{{ r.month|month_label }}{% if r.settlement_id %} · <a href="{% url 'settlements:detail' r.settlement_id %}">{% translate "Full and final settlement" %}</a>{% endif %}</td><td class="num">{{ r.amount|inr }}</td></tr>
   {% empty %}<tr><td colspan="2">{% translate "Nothing recovered yet." %}</td></tr>{% endfor %}</tbody>
 </table></div>
 <p><a href="{% url 'advances:list' %}">{% translate "All advances" %}</a></p>

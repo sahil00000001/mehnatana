@@ -1,0 +1,48 @@
+{% extends "base.html" %}{% load i18n mtn %}
+{% block content %}
+<form method="get" class="inline-fields no-print box">
+  <div class="field"><label for="id_year">{% translate "Year (January to December)" %}</label>
+    <select name="year" id="id_year">{% for y in years %}<option value="{{ y }}"{% if y == year %} selected{% endif %}>{{ y }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="id_staff">{% translate "Staff" %}</label>
+    <select name="staff" id="id_staff">{% for key, label in staff_choices %}<option value="{{ key }}"{% if key == staff %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+  <button type="submit" class="btn">{% translate "Show" %}</button>
+</form>
+<div class="actions no-print">
+  <button type="button" class="btn js-only" data-print>{% translate "Print" %}</button>
+  <a class="btn" href="{% querystring format='xlsx' %}">{% translate "Download Excel" %}</a>
+  <a class="btn" href="{% url 'leave:opening' %}">{% translate "Leave balances before PayCore" %}</a>
+  <a href="{% url 'companies:leave' %}">{% translate "Leave rules" %}</a>
+</div>
+<p class="muted">{% if keeps %}{% blocktranslate %}Leave is earned: {{ rule }}.{% endblocktranslate %}{% if limit is not None %} {% blocktranslate %}At most {{ limit }} days are carried to the next year; the rest lapses at the end of December.{% endblocktranslate %}{% endif %}{% else %}{% translate "Leave balances are not kept (Settings → Leave rules). Leave taken is still shown." %}{% endif %}</p>
+{% if drafts %}<div class="msg msg-info">{% blocktranslate count n=drafts|length %}Not counted yet, because it is not finalised: {% plural %}Not counted yet, because they are not finalised: {% endblocktranslate %}{% for m in drafts %}{{ m|month_label }}{% if not forloop.last %}, {% endif %}{% endfor %}.</div>{% endif %}
+
+<div class="table-wrap">
+<table class="ledger compact">
+  <thead><tr>
+    <th>{% translate "Code" %}</th><th>{% translate "Name" %}</th>
+    {% if keeps %}<th class="num">{% translate "From last year" %}</th><th class="num">{% translate "Earned" %}</th>{% endif %}
+    <th class="num">{% translate "Added / corrected" %}</th><th class="num">{% translate "Taken" %}</th>
+    {% if keeps %}<th class="num">{% translate "Paid out" %}</th><th class="num">{% translate "Balance" %}</th>{% endif %}
+    <th class="num">{% translate "Days present" %}</th>
+  </tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr><td>{{ r.emp.emp_code }}</td>
+      <td class="nowrap"><a href="{% url 'reports:employee_history' r.emp.pk %}?year={{ year }}#leave">{{ r.emp.full_name }}</a>{% if r.emp.date_of_leaving %}<div class="muted small">{% blocktranslate with d=r.emp.date_of_leaving|dmy %}Left {{ d }}{% endblocktranslate %}</div>{% endif %}</td>
+      {% if keeps %}<td class="num">{{ r.y.opening|num }}</td><td class="num">{{ r.y.earned|num }}</td>{% endif %}
+      <td class="num">{{ r.y.added|num }}</td><td class="num">{{ r.y.taken|num }}</td>
+      {% if keeps %}<td class="num">{{ r.y.paid_out|num }}</td><td class="num strong">{{ r.y.balance|num }}{% if past and r.y.lapsed %}<div class="muted small">{% blocktranslate with n=r.y.lapsed|num %}{{ n }} lapsed{% endblocktranslate %}</div>{% endif %}</td>{% endif %}
+      <td class="num">{{ r.y.days_worked|num }}</td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="9">{% translate "No one to show for this year." %}</td></tr>
+  {% endfor %}
+  </tbody>
+  {% if rows %}<tfoot><tr class="totals"><th colspan="2">{% translate "Total" %}</th>
+    {% if keeps %}<td class="num">{{ totals.opening|num }}</td><td class="num">{{ totals.earned|num }}</td>{% endif %}
+    <td class="num">{{ totals.added|num }}</td><td class="num">{{ totals.taken|num }}</td>
+    {% if keeps %}<td class="num">{{ totals.paid_out|num }}</td><td class="num">{{ totals.balance|num }}</td>{% endif %}<td></td></tr></tfoot>{% endif %}
+</table>
+</div>
+<p class="muted small">{% translate "Open a person to see their leave month by month, add a correction, or see other years." %}</p>
+{% endblock %}

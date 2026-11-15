@@ -130,6 +130,12 @@ EMPLOYEE_COLUMNS = [
     ("old_regime_deductions_annual", "Old Regime Deductions per Year", False, "money",
      "Total yearly deductions (80C, 80D, HRA exemption, home loan interest). Only for Old regime.",
      "सालाना कुल छूट (80C, 80D, HRA, होम लोन ब्याज)। केवल पुरानी व्यवस्था के लिए।"),
+    ("date_of_leaving", "Date of Leaving", False, "date",
+     "Only for a person who has left or is leaving: the last working day, like 31-10-2026. Empty = no change.",
+     "केवल जो छोड़ चुके हैं या छोड़ रहे हैं: आख़िरी कार्य दिवस, जैसे 31-10-2026। खाली = कोई बदलाव नहीं।"),
+    ("leaving_reason", "Reason for Leaving", False, "choice:leaving_reason",
+     "Needed with a Date of Leaving: Resigned, Terminated, Retired, Absconding, Deceased or Other.",
+     "छोड़ने की तारीख के साथ ज़रूरी: Resigned, Terminated, Retired, Absconding, Deceased या Other।"),
 ]
 
 OPENING_COLUMNS = [
@@ -162,6 +168,10 @@ CHOICES = {
     "payment_mode": {"bank": "Bank", "cash": "Cash", "cheque": "Cheque", "check": "Cheque", "upi": "UPI"},
     "esi": {"auto": "AUTO", "yes": "YES", "y": "YES", "no": "NO", "n": "NO"},
     "regime": {"new": "NEW", "old": "OLD"},
+    "leaving_reason": {"resigned": "Resigned", "resignation": "Resigned", "terminated": "Terminated",
+                       "termination": "Terminated", "retired": "Retired", "retirement": "Retired",
+                       "absconding": "Absconding", "absconded": "Absconding", "deceased": "Deceased",
+                       "death": "Deceased", "other": "Other"},
 }
 DROPDOWNS = {
     "relation": ["Father", "Mother", "Spouse"],
@@ -171,6 +181,7 @@ DROPDOWNS = {
     "payment_mode": ["Bank", "Cash", "Cheque", "UPI"],
     "esi": ["Auto", "Yes", "No"],
     "regime": ["New", "Old"],
+    "leaving_reason": ["Resigned", "Terminated", "Retired", "Absconding", "Deceased", "Other"],
     "yesno": ["Yes", "No"],
 }
 

@@ -1,0 +1,68 @@
+{% extends "base.html" %}{% load i18n mtn %}
+{% block content %}
+<p>{{ emp.emp_code }} · {{ emp.designation }} · {% blocktranslate with d=emp.date_of_joining|dmy %}joined {{ d }}{% endblocktranslate %}{% if emp.date_of_leaving %} · <strong>{% blocktranslate with d=emp.date_of_leaving|dmy r=emp.get_leaving_reason_display %}left {{ d }} ({{ r }}){% endblocktranslate %}</strong>{% endif %}
+  · <a href="{% url 'employees:detail' emp.pk %}">{% translate "Open the person's page" %}</a></p>
+<form method="get" class="inline-fields no-print box">
+  <div class="field"><label for="id_year">{% translate "Year (January to December)" %}</label>
+    <select name="year" id="id_year">{% for y in years %}<option value="{{ y }}"{% if y == year %} selected{% endif %}>{{ y }}</option>{% endfor %}</select></div>
+  <button type="submit" class="btn">{% translate "Show" %}</button>
+</form>
+<div class="actions no-print">
+  <button type="button" class="btn js-only" data-print>{% translate "Print" %}</button>
+  <a class="btn" href="{% querystring format='xlsx' %}">{% translate "Download whole history (Excel)" %}</a>
+</div>
+
+<h2>{% blocktranslate %}Attendance in {{ year }}{% endblocktranslate %}</h2>
+{% if rows %}
+<div class="table-wrap">
+<table class="ledger compact">
+  <thead><tr><th>{% translate "Month" %}</th><th class="num">{% translate "Working days" %}</th><th class="num">{% translate "Present" %}</th>
+    <th class="num">{% translate "Paid leave" %}</th><th class="num">{% translate "Weekly off + holidays" %}</th><th class="num">{% translate "Absent (LOP)" %}</th>
+    <th class="num">{% translate "Paid days" %}</th><th class="num">{% translate "OT hours" %}</th><th>{% translate "Note" %}</th></tr></thead>
+  <tbody>{% for m in rows %}
+    <tr><td class="nowrap">{{ m.month|month_label }}</td><td class="num">{{ m.working_days }}</td><td class="num">{{ m.present|num }}</td>
+      <td class="num">{{ m.paid_leave|num }}</td><td class="num">{{ m.week_off_holiday|num }}</td><td class="num">{{ m.lop|num }}</td>
+      <td class="num">{{ m.paid_days|num }}</td><td class="num">{{ m.ot_hours|num }}</td>
+      <td class="small">{% if m.draft %}<span class="tag">{% translate "Draft" %}</span> {% endif %}{% if m.take_home %}{% translate "Paid days calculated from take-home" %} {% endif %}{{ m.line.remarks }}</td></tr>
+  {% endfor %}</tbody>
+  <tfoot><tr class="totals"><th>{% translate "Total" %}</th><td class="num">{{ totals.working_days }}</td><td class="num">{{ totals.present|num }}</td><td class="num">{{ totals.paid_leave|num }}</td>
+    <td class="num">{{ totals.week_off_holiday|num }}</td><td class="num">{{ totals.lop|num }}</td><td class="num">{{ totals.paid_days|num }}</td><td class="num">{{ totals.ot_hours|num }}</td><td></td></tr></tfoot>
+</table>
+</div>
+{% else %}<p class="muted">{% blocktranslate %}No salary month in PayCore for this person in {{ year }}.{% endblocktranslate %}</p>{% endif %}
+
+<h2 id="leave">{% blocktranslate %}Leave in {{ year }}{% endblocktranslate %}</h2>
+{% if leave %}
+<table class="ledger details">
+  {% if keeps %}<tr><th>{% translate "From last year" %}</th><td class="num">{{ leave.opening|num }}</td></tr>
+  <tr><th>{% translate "Earned" %}</th><td class="num">{{ leave.earned|num }}</td></tr>{% endif %}
+  <tr><th>{% translate "Added / corrected" %}</th><td class="num">{{ leave.added|num }}</td></tr>
+  <tr><th>{% translate "Taken (paid leave)" %}</th><td class="num">{{ leave.taken|num }}</td></tr>
+  {% if keeps %}<tr><th>{% translate "Paid out" %}</th><td class="num">{{ leave.paid_out|num }}</td></tr>
+  <tr><th>{% translate "Balance" %}</th><td class="num strong">{{ leave.balance|num }}{% if leave.lapsed %} <span class="muted small">{% blocktranslate with n=leave.lapsed|num c=leave.carried|num %}({{ n }} above the limit lapse at the end of the year; {{ c }} carried){% endblocktranslate %}</span>{% endif %}</td></tr>{% endif %}
+</table>
+<p class="muted small">{% if keeps %}{% blocktranslate %}Leave is earned: {{ rule }}. Only finalised months count.{% endblocktranslate %}{% else %}{% translate "Leave balances are not kept (Settings → Leave rules)." %}{% endif %}</p>
+{% endif %}
+{% if entries %}
+<table class="ledger compact">
+  <thead><tr><th>{% translate "Date" %}</th><th>{% translate "Kind" %}</th><th class="num">{% translate "Days" %}</th><th>{% translate "Note" %}</th><th class="no-print"></th></tr></thead>
+  <tbody>{% for e in entries %}<tr><td class="nowrap">{{ e.date|dmy }}</td><td>{{ e.get_kind_display }}</td><td class="num">{{ e.days|num }}</td><td>{{ e.note }}</td>
+    <td class="no-print">{% if not e.settlement_id %}<form method="post" action="{% url 'leave:delete_entry' e.pk %}" class="inline" data-confirm="{% translate 'Remove this leave entry?' %}">{% csrf_token %}<button type="submit" class="link-button">{% translate "Remove" %}</button></form>{% endif %}</td></tr>{% endfor %}</tbody>
+</table>
+{% endif %}
+<div class="actions no-print"><a class="btn" href="{% url 'leave:correct' emp.pk %}">{% translate "Add or take away leave" %}</a>
+  <a href="{% url 'leave:balances' %}?year={{ year }}">{% translate "Everyone's leave" %}</a></div>
+
+<h2>{% translate "Every year" %}</h2>
+<div class="table-wrap">
+<table class="ledger compact">
+  <thead><tr><th>{% translate "Year" %}</th><th class="num">{% translate "Months" %}</th><th class="num">{% translate "Present" %}</th><th class="num">{% translate "Paid leave" %}</th>
+    <th class="num">{% translate "Absent (LOP)" %}</th><th class="num">{% translate "Paid days" %}</th>{% if keeps %}<th class="num">{% translate "Leave earned" %}</th><th class="num">{% translate "Leave balance" %}</th>{% endif %}</tr></thead>
+  <tbody>{% for y in year_rows %}
+    <tr><td><a href="?year={{ y.year }}">{{ y.year }}</a>{% if y.drafts %} <span class="tag">{% translate "Draft" %}</span>{% endif %}</td><td class="num">{{ y.month_count }}</td><td class="num">{{ y.present|num }}</td>
+      <td class="num">{{ y.paid_leave|num }}</td><td class="num">{{ y.lop|num }}</td><td class="num">{{ y.paid_days|num }}</td>
+      {% if keeps %}<td class="num">{% if y.leave %}{{ y.leave.earned|num }}{% endif %}</td><td class="num">{% if y.leave %}{{ y.leave.balance|num }}{% endif %}</td>{% endif %}</tr>
+  {% endfor %}</tbody>
+</table>
+</div>
+{% endblock %}

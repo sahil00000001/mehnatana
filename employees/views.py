@@ -1,6 +1,4 @@
-import math
 from collections import Counter
-from datetime import timedelta
 
 from django.contrib import messages
 from django.db import transaction
@@ -14,7 +12,7 @@ from django.utils.translation import ngettext
 
 from advances.models import Advance
 from core.audit import audit, diff, snapshot
-from core.formatting import add_months, fmt_date, indian_format, month_label, month_start, plain_number
+from core.formatting import add_months, fmt_date, indian_format, month_label
 from core.tenancy import company_get, company_required, page
 from excel_io import builders
 from excel_io.common import xlsx_response
@@ -33,7 +31,8 @@ from .forms import EmployeeForm, NameForm, RelieveForm, ReviseSalaryForm, revisi
 from .importer import UploadRejected, apply_salary_changes, salary_changes, save_employees
 from .models import Department, Designation, Employee, SalaryRevision
 from .rules import (
-    code_locked, default_eps_member, finalised_after, finalised_month_after, first_revision_month, next_emp_code,
+    code_locked, default_eps_member, finalised_month_after, first_revision_month, leaving_date_problem,
+    month_of_leaving_paid, next_emp_code, settled_settlement,
 )
 
 UPLOAD_KIND = "employees"
@@ -189,7 +188,10 @@ def employee_detail(request, pk):
                 emp=emp, revisions=revisions, advances=advances, payslips=payslips, letters=letters,
                 current=current, has_appointment=has_appointment, inactive_months=inactive_months(request.company),
                 can_undo=emp.status == Employee.Status.RELIEVED
-                and finalised_month_after(request.company, emp.date_of_leaving) is None)
+                and finalised_month_after(request.company, emp.date_of_leaving) is None
+                and not settled_settlement(emp),
+                settlement=emp.settlements.first(),
+                leaving_soon=bool(emp.date_of_leaving and emp.date_of_leaving >= timezone.localdate()))
 
 
 # ---------------------------------------------------------------- active / inactive
@@ -206,7 +208,7 @@ def set_active(request, pk):
     Active again: back in every month not finalised yet."""
     emp = company_get(request, _employees(request), pk=pk)
     if emp.status == Employee.Status.RELIEVED:
-        messages.info(request, _("%(name)s is relieved. Use Undo relieve instead.") % {"name": emp.full_name})
+        messages.info(request, _("%(name)s has a date of leaving. To make them active again, use Remove date of leaving.") % {"name": emp.full_name})
         return redirect("employees:detail", pk=emp.pk)
     before = snapshot(emp)
     if request.POST.get("active") == "1":
@@ -233,50 +235,46 @@ def set_active(request, pk):
     return redirect("employees:detail", pk=emp.pk)
 
 
-# ---------------------------------------------------------------- relieve
+# ---------------------------------------------------------------- date of leaving
 @company_required
 def relieve(request, pk):
+    """Date of leaving: set it for anyone (active or inactive), or change it for a person who has one.
+
+    The person is relieved: paid up to the last working day, then left out of every later month."""
     emp = company_get(request, _employees(request), pk=pk)
-    if emp.status == Employee.Status.RELIEVED:
-        messages.info(request, _("%(name)s is already relieved.") % {"name": emp.full_name})
-        return redirect("employees:detail", pk=emp.pk)
+    changing = emp.status == Employee.Status.RELIEVED
+    old_date = emp.date_of_leaving
     form = RelieveForm(request.POST or None, instance=emp)
     if request.method == "POST" and form.is_valid():
         dol = form.cleaned_data["date_of_leaving"]
-        paid_later = finalised_after(emp, dol).select_related("run").first()
-        paid_that_month = (emp.payroll_lines.filter(run__status="FINALISED", run__month=month_start(dol))
-                           .select_related("run").first())
-        first_day = max(month_start(dol), emp.date_of_joining)
-        if dol < emp.date_of_joining:
-            form.add_error("date_of_leaving", _("The last working day cannot be before the date of joining."))
-        elif paid_later:
-            form.add_error("date_of_leaving", _("%(name)s was paid in %(month)s, which is finalised. The last working "
-                                                "day cannot be before that month.")
-                           % {"name": emp.first_name, "month": paid_later.run.label})
-        elif paid_that_month and paid_that_month.paid_days > (dol - first_day).days + 1:
-            earliest = first_day + timedelta(days=math.ceil(paid_that_month.paid_days) - 1)
-            form.add_error("date_of_leaving", _(
-                "%(month)s is finalised and paid %(name)s for %(paid)s days. Choose a last working day on or "
-                "after %(day)s, or reopen %(month)s first.") % {
-                    "month": paid_that_month.run.label, "name": emp.first_name,
-                    "paid": plain_number(paid_that_month.paid_days), "day": fmt_date(earliest)})
+        emp.date_of_leaving = old_date  # the rules compare with the date saved now
+        problem = leaving_date_problem(emp, dol)
+        if problem:
+            form.add_error("date_of_leaving", problem)
         else:
-            before = snapshot(emp)
+            before = snapshot(Employee.objects.get(pk=emp.pk))
             emp = form.save(commit=False)
-            emp.status = Employee.Status.RELIEVED
+            emp.date_of_leaving, emp.status = dol, Employee.Status.RELIEVED
             emp.save()
-            audit(request, "employee.relieve", emp, {"changes": diff(before, snapshot(emp))})
-            if paid_that_month:
-                messages.success(request, _("%(name)s is relieved from %(date)s. %(month)s is already paid.")
-                                 % {"name": emp.full_name, "date": fmt_date(dol), "month": month_label(dol)})
+            audit(request, "employee.change_leaving" if changing else "employee.relieve", emp,
+                  {"changes": diff(before, snapshot(emp))})
+            args = {"name": emp.full_name, "date": fmt_date(dol), "month": month_label(dol)}
+            if month_of_leaving_paid(emp, dol):
+                text = _("Date of leaving of %(name)s: %(date)s. %(month)s is already paid.") % args
             else:
-                messages.success(request, _("%(name)s is relieved from %(date)s and will be paid for %(month)s.")
-                                 % {"name": emp.full_name, "date": fmt_date(dol), "month": month_label(dol)})
-            messages.warning(request, _("Under the Code on Wages, final dues must be paid within two working days of leaving."))
+                text = _("Date of leaving of %(name)s: %(date)s. Paid for the days up to then in %(month)s, and "
+                         "left out of the months after.") % args
+            messages.success(request, text)
+            if not changing:
+                messages.warning(request, _("Under the Code on Wages, final dues must be paid within two working "
+                                            "days of leaving. Use Full and final settlement on the person's page."))
             _report_draft_problems(request)
             return redirect("employees:detail", pk=emp.pk)
-    return page(request, "employees/relieve.html", _("Relieve %(name)s") % {"name": emp.full_name},
-                _("Fill the last working day and the reason, then press Relieve."), form=form, emp=emp)
+    title = (_("Change date of leaving — %(name)s") if changing else _("Date of leaving — %(name)s")) % {
+        "name": emp.full_name}
+    return page(request, "employees/relieve.html", title,
+                _("Fill the last working day and the reason for leaving, then press Save."),
+                form=form, emp=emp, changing=changing)
 
 
 @company_required
@@ -285,7 +283,8 @@ def undo_relieve(request, pk):
     if emp.status != Employee.Status.RELIEVED:
         return redirect("employees:detail", pk=emp.pk)
     blocked = finalised_month_after(request.company, emp.date_of_leaving)
-    if request.method == "POST" and not blocked:
+    settled = settled_settlement(emp)
+    if request.method == "POST" and not blocked and not settled:
         before = snapshot(emp)
         emp.status = Employee.Status.ACTIVE
         emp.date_of_leaving = None
@@ -293,11 +292,14 @@ def undo_relieve(request, pk):
         emp.resignation_date = None
         emp.save()
         audit(request, "employee.undo_relieve", emp, {"changes": diff(before, snapshot(emp))})
-        messages.success(request, _("%(name)s is active again.") % {"name": emp.full_name})
+        messages.success(request, _("The date of leaving of %(name)s is removed: active again.")
+                         % {"name": emp.full_name})
         _report_draft_problems(request)
         return redirect("employees:detail", pk=emp.pk)
-    return page(request, "employees/undo_relieve.html", _("Undo relieve — %(name)s") % {"name": emp.full_name},
-                _("This makes the person active again, as if they never left."), emp=emp, blocked=blocked)
+    return page(request, "employees/undo_relieve.html",
+                _("Remove date of leaving — %(name)s") % {"name": emp.full_name},
+                _("This makes the person active again, as if they never left."), emp=emp, blocked=blocked,
+                settled=settled)
 
 
 # ---------------------------------------------------------------- revise salary

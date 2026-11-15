@@ -1,12 +1,15 @@
 {% extends "base.html" %}{% load i18n %}
 {% block content %}
-{% if blocked %}
-<div class="msg msg-error">{% blocktranslate with month=blocked.label %}This cannot be undone: {{ month }} is finalised and this person was not in it.{% endblocktranslate %}</div>
+{% if settled %}
+<div class="msg msg-error">{% translate "The date of leaving cannot be removed: the full and final settlement is settled. Reopen the settlement first." %}</div>
+<p><a class="btn" href="{% url 'settlements:for_employee' emp.pk %}">{% translate "Full and final settlement" %}</a></p>
+{% elif blocked %}
+<div class="msg msg-error">{% blocktranslate with month=blocked.label %}The date of leaving cannot be removed: {{ month }} is finalised and this person was not in it. Reopen {{ month }} first.{% endblocktranslate %}</div>
 <p><a class="btn" href="{% url 'employees:detail' emp.pk %}">{% translate "Go back" %}</a></p>
 {% else %}
 <form method="post" class="actions">
   {% csrf_token %}
-  <button type="submit" class="btn btn-primary">{% translate "Yes, make active again" %}</button>
+  <button type="submit" class="btn btn-primary">{% translate "Yes, remove the date of leaving" %}</button>
   <a class="btn" href="{% url 'employees:detail' emp.pk %}">{% translate "Go back" %}</a>
 </form>
 {% endif %}

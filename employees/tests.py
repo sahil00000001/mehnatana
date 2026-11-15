@@ -112,7 +112,7 @@ class RelieveReviseTest(DemoTestCase):
         with self.today_is(date(2027, 1, 5)):
             service.finalise(service.save_inputs(self.srks, dec, rows, self.srks_user), self.srks_user)
         response = self.client.post(reverse("employees:undo_relieve", args=[emp.pk]))
-        self.assertContains(response, "This cannot be undone")
+        self.assertContains(response, "cannot be removed")
         emp.refresh_from_db()
         self.assertEqual(emp.status, "RELIEVED")
 

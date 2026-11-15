@@ -259,8 +259,9 @@ class RelieveForm(ModelErrorsOnPage, IndianDatesMixin, forms.ModelForm):
         model = Employee
         fields = ["date_of_leaving", "leaving_reason", "resignation_date", "exit_remarks"]
         widgets = {"exit_remarks": forms.Textarea(attrs={"rows": 3})}
+        labels = {"date_of_leaving": _("Date of leaving (last working day)")}
         help_texts = {
-            "date_of_leaving": _("The last day the person worked."),
+            "date_of_leaving": _("The last day the person worked. They are paid up to this day."),
             "resignation_date": _("Only if the person resigned: the date on the resignation letter."),
         }
 

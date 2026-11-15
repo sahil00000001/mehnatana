@@ -1,0 +1,29 @@
+{% extends "base.html" %}{% load i18n mtn %}
+{% block content %}
+{% if waiting %}
+<h2>{% translate "Left, no settlement yet" %}</h2>
+<table class="ledger compact">
+  <thead><tr><th>{% translate "Code" %}</th><th>{% translate "Name" %}</th><th>{% translate "Date of leaving" %}</th><th>{% translate "Reason" %}</th><th></th></tr></thead>
+  <tbody>{% for e in waiting %}
+    <tr><td>{{ e.emp_code }}</td><td><a href="{% url 'employees:detail' e.pk %}">{{ e.full_name }}</a></td><td class="nowrap">{{ e.date_of_leaving|dmy }}</td>
+      <td>{{ e.get_leaving_reason_display }}</td><td><a class="btn" href="{% url 'settlements:for_employee' e.pk %}">{% translate "Start" %}</a></td></tr>
+  {% endfor %}</tbody>
+</table>
+{% endif %}
+
+<h2>{% translate "Settlements" %}</h2>
+{% if settlements %}
+<table class="ledger compact">
+  <thead><tr><th>{% translate "Code" %}</th><th>{% translate "Name" %}</th><th>{% translate "Date of leaving" %}</th><th>{% translate "Status" %}</th>
+    <th class="num">{% translate "Net amount ₹" %}</th><th>{% translate "Paid on" %}</th><th>{% translate "Signed copy" %}</th></tr></thead>
+  <tbody>{% for s in settlements %}
+    <tr><td>{{ s.employee.emp_code }}</td><td><a href="{% url 'settlements:detail' s.pk %}">{{ s.employee.full_name }}</a></td>
+      <td class="nowrap">{{ s.employee.date_of_leaving|dmy }}</td>
+      <td>{% if s.is_settled %}{{ s.get_status_display }}{% else %}<span class="tag">{{ s.get_status_display }}</span>{% endif %}</td>
+      <td class="num">{% if s.net_payable < 0 %}−{{ s.net_payable|inr|cut:"-" }}{% else %}{{ s.net_payable|inr }}{% endif %}</td>
+      <td class="nowrap">{{ s.paid_on|dmy|default:"—" }}</td>
+      <td>{% if s.signed_copy %}<a href="{% url 'settlements:signed_copy' s.pk %}">{% translate "Download" %}</a>{% elif s.is_settled %}<span class="field-error">{% translate "Not uploaded" %}</span>{% else %}—{% endif %}</td></tr>
+  {% endfor %}</tbody>
+</table>
+{% else %}<p class="muted">{% translate "No settlements yet." %}</p>{% endif %}
+{% endblock %}

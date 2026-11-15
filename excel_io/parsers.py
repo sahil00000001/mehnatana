@@ -365,7 +365,7 @@ def parse_monthly(data, ctx):
         if missing:
             file_errors.append(
                 _("These employees are missing from the sheet: %(names)s. Download the sheet again (it has everyone), "
-                  "or add a row for them (0 days if they did not work), or relieve them if they have left.")
+                  "or add a row for them (0 days if they did not work), or set their date of leaving (on their page) if they have left.")
                 % {"names": ", ".join(f"{e.emp_code} {e.full_name}" for e in missing)})
         if seen and len(blank_days) == len(seen):  # nothing filled at all: one clear message instead of one per row
             errors = [e for e in errors if e.row not in blank_days]
@@ -396,6 +396,33 @@ def _clean_id(value, how):
     if how == "digits" and value.replace("-", "").isdigit():
         return value.replace("-", "")
     return value
+
+
+def _check_leaving(row, saved, err):
+    """Date of Leaving and Reason for Leaving: the same rules as the Date of leaving page."""
+    from copy import copy
+
+    from employees.rules import leaving_date_problem
+
+    dol, reason = row.get("date_of_leaving"), row.get("leaving_reason")
+    if dol is None:
+        if reason and not (saved and saved.date_of_leaving):
+            err("date_of_leaving", _("Write the date of leaving with the reason, or leave the reason empty."))
+        return
+    if not reason and not (saved and saved.leaving_reason):
+        err("leaving_reason", _("Choose the reason for leaving."))
+    doj = row.get("date_of_joining") or (saved.date_of_joining if saved else None)
+    if saved is None:
+        if doj and dol < doj:
+            err("date_of_leaving", _("The date of leaving cannot be before the date of joining."))
+        return
+    if dol == saved.date_of_leaving and doj == saved.date_of_joining:
+        return
+    emp = copy(saved)
+    emp.date_of_joining = doj
+    problem = leaving_date_problem(emp, dol)
+    if problem:
+        err("date_of_leaving", problem)
 
 
 def parse_employees(data, company):
@@ -518,6 +545,7 @@ def parse_employees(data, company):
                     err("date_of_joining", _("%(name)s was already paid for %(month)s (finalised), so the date of "
                                              "joining cannot be after that month.")
                         % {"name": saved.first_name, "month": paid_before.run.label})
+            _check_leaving(row, saved, err)
             # The regime that will be saved: an empty cell keeps the saved one.
             regime = row.get("tax_regime") or (saved.tax_regime if saved else company.default_tax_regime)
             if regime != "OLD" and row.get("old_regime_deductions_annual"):

@@ -27,7 +27,7 @@ class ChooseForm(forms.Form):
         else:
             field.help_text = _("Only staff who have left (relieved) are listed.")
             field.error_messages["invalid_choice"] = _(
-                "Choose a relieved employee. Relieve the person from the Employees page first.")
+                "Choose a person who has left. Set the date of leaving on the person's page first.")
 
 
 class TemplateForm(forms.Form):

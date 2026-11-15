@@ -1,6 +1,5 @@
 {% extends "base.html" %}{% load i18n mtn %}
 {% block content %}
-{% if emp.status == "RELIEVED" %}<div class="msg msg-info">{% blocktranslate with d=emp.date_of_leaving|dmy r=emp.get_leaving_reason_display %}Relieved. Last working day {{ d }} ({{ r }}).{% endblocktranslate %}</div>{% endif %}
 
 {% if emp.status != "RELIEVED" %}
 <div class="status-box{% if emp.status == 'INACTIVE' %} inactive{% endif %}">
@@ -24,17 +23,31 @@
 </div>
 {% endif %}
 
+<div class="status-box{% if emp.date_of_leaving %} leaving{% endif %}" id="date-of-leaving">
+  {% if emp.date_of_leaving %}
+  <span class="status-pill off">{% if leaving_soon %}{% translate "Leaving" %}{% else %}{% translate "Left" %}{% endif %}</span>
+  <span>{% blocktranslate with d=emp.date_of_leaving|dmy r=emp.get_leaving_reason_display %}Date of leaving (last working day): <strong>{{ d }}</strong> · {{ r }}.{% endblocktranslate %}
+    {% if leaving_soon %}{% translate "Still working until then." %}{% endif %}</span>
+  <a class="btn btn-primary" href="{% url 'settlements:for_employee' emp.pk %}">{% if settlement %}{% if settlement.is_settled %}{% translate "Full and final settlement (settled)" %}{% else %}{% translate "Full and final settlement (draft)" %}{% endif %}{% else %}{% translate "Start full and final settlement" %}{% endif %}</a>
+  <a class="btn" href="{% url 'employees:relieve' emp.pk %}">{% translate "Change date of leaving" %}</a>
+  {% if can_undo %}<a class="btn" href="{% url 'employees:undo_relieve' emp.pk %}">{% translate "Remove date of leaving" %}</a>{% endif %}
+  {% else %}
+  <span class="status-pill">{% translate "Date of leaving" %}</span>
+  <span>{% translate "Not set. When the person leaves, set the last working day: they are paid up to that day." %}</span>
+  <a class="btn" href="{% url 'employees:relieve' emp.pk %}">{% translate "Set date of leaving" %}</a>
+  {% endif %}
+</div>
+
 <div class="actions">
   <a class="btn btn-primary" href="{% url 'employees:edit' emp.pk %}">{% translate "Edit" %}</a>
   <a class="btn" href="{% url 'employees:revise' emp.pk %}">{% translate "Revise salary" %}</a>
+  <a class="btn" href="{% url 'reports:employee_history' emp.pk %}">{% translate "Attendance and leave history" %}</a>
   {% if emp.status != "RELIEVED" %}
     <a class="btn" href="{% url 'advances:add' %}?employee={{ emp.pk }}">{% translate "Give advance" %}</a>
     <a class="btn" href="{% url 'letters:new' 'appointment' %}?employee={{ emp.pk }}">{% translate "Issue appointment letter" %}</a>
-    <a class="btn" href="{% url 'employees:relieve' emp.pk %}">{% translate "Relieve employee" %}</a>
   {% else %}
     <a class="btn" href="{% url 'letters:new' 'relieving' %}?employee={{ emp.pk }}">{% translate "Relieving letter" %}</a>
     <a class="btn" href="{% url 'letters:new' 'experience' %}?employee={{ emp.pk }}">{% translate "Experience letter" %}</a>
-    {% if can_undo %}<a class="btn" href="{% url 'employees:undo_relieve' emp.pk %}">{% translate "Undo relieve" %}</a>{% endif %}
   {% endif %}
 </div>
 {% if emp.status == "ACTIVE" and not has_appointment %}<div class="msg msg-warning">{% translate "No appointment letter has been issued yet. The law requires one for every employee." %}</div>{% endif %}
@@ -51,6 +64,7 @@
   <tr><th>{% translate "Email" %}</th><td>{{ emp.email }}</td></tr>
   <tr><th>{% translate "Address" %}</th><td>{{ emp.address|linebreaksbr }}</td></tr>
   <tr><th>{% translate "Date of joining" %}</th><td>{{ emp.date_of_joining|dmy }}</td></tr>
+  <tr><th>{% translate "Date of leaving" %}</th><td>{% if emp.date_of_leaving %}{{ emp.date_of_leaving|dmy }} · {{ emp.get_leaving_reason_display }}{% if emp.resignation_date %} · {% blocktranslate with d=emp.resignation_date|dmy %}resignation letter {{ d }}{% endblocktranslate %}{% endif %}{% else %}—{% endif %}</td></tr>
   <tr><th>{% translate "Designation" %}</th><td>{{ emp.designation }}</td></tr>
   <tr><th>{% translate "Department" %}</th><td>{{ emp.department|default:"" }}</td></tr>
   <tr><th>{% translate "Reports to" %}</th><td>{% if emp.reports_to %}<a href="{% url 'employees:detail' emp.reports_to.pk %}">{{ emp.reports_to.full_name }}</a>{% else %}—{% endif %}</td></tr>

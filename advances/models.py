@@ -44,11 +44,14 @@ class Advance(CompanyOwned):
 
 
 class AdvanceRecovery(CompanyOwned):
-    """Created only when a month is finalised; removed if that month is reopened."""
+    """Created when a month is finalised (removed if it is reopened), or when a full and final settlement is
+    settled (removed if the settlement is reopened)."""
 
     advance = models.ForeignKey(Advance, on_delete=models.PROTECT, related_name="recoveries")
-    payroll_line = models.ForeignKey("payroll.PayrollLine", on_delete=models.PROTECT,
+    payroll_line = models.ForeignKey("payroll.PayrollLine", null=True, blank=True, on_delete=models.PROTECT,
                                      related_name="advance_recoveries")
+    settlement = models.ForeignKey("settlements.Settlement", null=True, blank=True, on_delete=models.PROTECT,
+                                   related_name="advance_recoveries")
     month = models.DateField()
     amount = money()
 

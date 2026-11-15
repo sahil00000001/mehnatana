@@ -1,0 +1,20 @@
+{% extends "base.html" %}{% load i18n %}
+{% block content %}
+<form method="post" class="form" novalidate>
+  {% csrf_token %}
+  {% include "includes/form_errors.html" %}
+  {% include "includes/form_fields.html" %}
+  <div class="actions"><button type="submit" class="btn btn-primary">{% translate "Save" %}</button>
+    <a href="{% url 'leave:balances' %}">{% translate "Leave records" %}</a>
+    <a href="{% url 'companies:index' %}">{% translate "Go back" %}</a></div>
+</form>
+<div class="box">
+  <h2>{% translate "How leave is worked out" %}</h2>
+  <ul>
+    <li>{% translate "Leave taken: the Paid leave column of each finalised month's attendance sheet." %}</li>
+    <li>{% translate "Leave earned: from the days present in the finalised months, by the rule above." %}</li>
+    <li>{% translate "Balances from before PayCore and corrections are added on the Leave records page." %}</li>
+    <li>{% translate "Leave paid out in a full and final settlement is taken off the balance." %}</li>
+  </ul>
+</div>
+{% endblock %}

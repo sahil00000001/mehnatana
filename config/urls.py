@@ -48,6 +48,8 @@ urlpatterns = [
     path("salary/", include("payroll.urls")),
     path("advances/", include("advances.urls")),
     path("letters/", include("letters.urls")),
+    path("leave/", include("leave.urls")),
+    path("settlements/", include("settlements.urls")),
     path("settings/", include("companies.urls")),
     path("", include("reports.urls")),
 ]

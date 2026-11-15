@@ -10,6 +10,7 @@ urlpatterns = [
     path("payroll/", views.payroll_rules, name="payroll"),
     path("sheet-checks/", views.sheet_checks, name="checks"),
     path("payslip/", views.payslip_design, name="payslip_design"),
+    path("leave/", views.leave_rules, name="leave"),
     path("opening-balances/", views.opening_balances, name="opening_balances"),
     path("opening-balances/<int:emp_id>/", views.opening_balance_edit, name="opening_balance_edit"),
     path("opening-balances/upload/", views.opening_upload, name="opening_upload"),

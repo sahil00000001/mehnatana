@@ -1,0 +1,59 @@
+{% extends "print_base.html" %}{% load i18n mtn %}
+{% block head %}<style>
+.ff-sign { display: flex; justify-content: space-between; gap: 10mm; margin-top: 16mm; font-size: 10pt; }
+.ff-sign div { width: 46%; }
+.ff-sign .signature-line { width: 100%; margin-top: 0; }
+.ff-declare { font-family: var(--serif); font-size: 11pt; line-height: 1.5; margin: 5mm 0 0; border: 1px solid #000; padding: 3mm 4mm; }
+.ff-net { font-size: 12pt; }
+</style>{% endblock %}
+{% block content %}
+<div class="sheet">
+  {% if not s.is_settled %}<div class="watermark">{% translate "DRAFT — not settled" %}</div>{% endif %}
+  {% include "letters/_letterhead.html" %}
+  <h1 class="doc-title">{% translate "Full and Final Settlement" %}</h1>
+  <table class="print small">
+    <tr><th>{% translate "Employee code" %}</th><td>{{ emp.emp_code }}</td><th>{% translate "Date of statement" %}</th><td>{{ s.statement_date|dmy }}</td></tr>
+    <tr><th>{% translate "Name" %}</th><td>{{ emp.title }} {{ emp.full_name }}</td><th>{{ emp.get_relation_type_display }}</th><td>{{ emp.relation_name|default:"—" }}</td></tr>
+    <tr><th>{% translate "Designation" %}</th><td>{{ emp.designation }}</td><th>{% translate "Department" %}</th><td>{{ emp.department|default:"—" }}</td></tr>
+    <tr><th>{% translate "Date of joining" %}</th><td>{{ emp.date_of_joining|dmy }}</td><th>{% translate "Last working day" %}</th><td>{{ emp.date_of_leaving|dmy }}</td></tr>
+    <tr><th>{% translate "Reason for leaving" %}</th><td>{{ emp.get_leaving_reason_display }}{% if emp.resignation_date %} ({% blocktranslate with d=emp.resignation_date|dmy %}resignation letter {{ d }}{% endblocktranslate %}){% endif %}</td>
+      <th>{% translate "Length of service" %}</th><td>{% blocktranslate %}{{ years }} years {{ months }} months{% endblocktranslate %}</td></tr>
+    <tr><th>{% translate "UAN" %}</th><td>{{ emp.uan|default:"—" }}</td><th>{% translate "ESIC IP number" %}</th><td>{{ emp.esic_ip_no|default:"—" }}</td></tr>
+  </table>
+
+  <table class="print">
+    <thead><tr><th>{% translate "To be paid to the employee" %}</th><th>{% translate "Details" %}</th><th class="num">₹</th></tr></thead>
+    <tbody>
+    {% for i in earnings %}<tr><td>{{ i.label }}</td><td class="small">{{ i.detail }}</td><td class="num">{{ i.amount|inr }}</td></tr>
+    {% empty %}<tr><td colspan="3">{% translate "Nothing." %}</td></tr>{% endfor %}
+    </tbody>
+    <tfoot><tr><td colspan="2">{% translate "Total to be paid" %}</td><td class="num">{{ s.total_earnings|inr }}</td></tr></tfoot>
+  </table>
+  {% if deductions %}
+  <table class="print">
+    <thead><tr><th>{% translate "To be recovered from the employee" %}</th><th>{% translate "Details" %}</th><th class="num">₹</th></tr></thead>
+    <tbody>{% for i in deductions %}<tr><td>{{ i.label }}</td><td class="small">{{ i.detail }}</td><td class="num">{{ i.amount|inr }}</td></tr>{% endfor %}</tbody>
+    <tfoot><tr><td colspan="2">{% translate "Total to be recovered" %}</td><td class="num">{{ s.total_deductions|inr }}</td></tr></tfoot>
+  </table>
+  {% endif %}
+  <table class="print ff-net">
+    <tr><th>{% if owes %}{% translate "Amount to be paid by the employee" %}{% else %}{% translate "Net amount payable to the employee" %}{% endif %}</th><td class="num strong">₹{{ net|inr }}</td></tr>
+    <tr><td colspan="2">{% blocktranslate %}Rupees {{ words }}{% endblocktranslate %}</td></tr>
+    {% if s.is_settled %}<tr><td colspan="2">{% blocktranslate with d=s.paid_on|dmy m=s.get_payment_mode_display %}Paid on {{ d }} by {{ m }}{% endblocktranslate %}{% if s.payment_reference %} · {% translate "Reference" %} {{ s.payment_reference }}{% endif %}</td></tr>{% endif %}
+  </table>
+  {% if s.remarks %}<p class="small">{{ s.remarks|linebreaksbr }}</p>{% endif %}
+
+  <div class="ff-declare">
+    {% if owes %}
+    {% blocktranslate with name=emp.full_name company=company.legal_name dol=emp.date_of_leaving|dmy amount=net|inr %}I, {{ name }}, agree that this statement is correct, and that I am to pay ₹{{ amount }} (Rupees {{ words }}) to {{ company }} in full and final settlement of all accounts up to my last working day, {{ dol }}.{% endblocktranslate %}
+    {% else %}
+    {% blocktranslate with name=emp.full_name company=company.legal_name dol=emp.date_of_leaving|dmy amount=net|inr %}I, {{ name }}, have received ₹{{ amount }} (Rupees {{ words }}) from {{ company }} in full and final settlement of all my dues, including salary, leave, gratuity and every other payment, up to my last working day, {{ dol }}. I have no further claim of any kind against the employer.{% endblocktranslate %}
+    {% endif %}
+  </div>
+  <div class="ff-sign">
+    <div><p>{% translate "Date:" %} ____________</p><p class="signature-line">{% translate "Signature or thumb impression of the employee" %}<br>{{ emp.full_name }}</p></div>
+    <div><p>&nbsp;</p><p class="signature-line">{% blocktranslate with c=company.trade_name %}For {{ c }}{% endblocktranslate %}<br>{% if company.signatory_name %}{{ company.signatory_name }}{% if company.signatory_designation %}, {{ company.signatory_designation }}{% endif %}{% else %}{% translate "Authorised signatory" %}{% endif %}</p></div>
+  </div>
+  <div class="ff-sign"><div><p class="signature-line">{% translate "Witness (name and signature)" %}</p></div><div></div></div>
+</div>
+{% endblock %}

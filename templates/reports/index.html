@@ -49,8 +49,17 @@
 </form>
 
 <div class="box">
+  <h2>{% translate "Attendance and leave" %}</h2>
+  <ul>
+    <li><a href="{% url 'reports:attendance_history' %}">{% translate "Attendance report" %}</a> — {% translate "days present, absent and on leave for any month or year, for everyone or one person (also staff who left)" %}</li>
+    <li><a href="{% url 'leave:balances' %}">{% translate "Leave records" %}</a> — {% translate "leave earned, taken and left for each person, year by year" %}</li>
+  </ul>
+</div>
+
+<div class="box">
   <h2>{% translate "Staff and advances" %}</h2>
   <ul>
+    <li><a href="{% url 'settlements:index' %}">{% translate "Full and final settlements" %}</a> — {% translate "everyone who left: settled, draft, or not started" %}</li>
     <li><a href="{% url 'reports:advances' %}">{% translate "Advances register" %}</a> — {% translate "outstanding by employee" %}</li>
     <li><a href="{% url 'reports:joiners_leavers' %}">{% translate "Joiners and leavers" %}</a> — {% translate "between two dates" %}</li>
     <li><a href="{% url 'reports:increments' %}">{% translate "Increment history" %}</a> — {% translate "all salary changes between two dates" %}</li>

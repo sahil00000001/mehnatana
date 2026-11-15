@@ -48,6 +48,11 @@ class Company(TimeStamped):
                            "and incentive makes net pay exact")
         OFF = "OFF", _("Off: pay each salary head as entered (Basic, DA, HRA …)")
 
+    class LeaveRule(models.TextChoices):
+        PER_20_DAYS = "PER_20_DAYS", _("1 day for every 20 days worked (Labour Code)")
+        FIXED = "FIXED", _("A fixed number of days a year")
+        NONE = "NONE", _("Do not keep leave balances")
+
     class PayslipStyle(models.TextChoices):
         CLASSIC = "CLASSIC", _("Classic ledger")
         MODERN = "MODERN", _("Modern")
@@ -131,6 +136,17 @@ class Company(TimeStamped):
                                                         validators=[MaxValueValidator(36)])
     higher_wages_avenue = models.TextField(_("avenue for higher wages or position"),
                                            default=DEFAULT_HIGHER_WAGES_AVENUE)
+    # ---- leave (the leave year is January to December)
+    leave_rule = models.CharField(_("how paid leave is earned"), max_length=12, choices=LeaveRule.choices,
+                                  default=LeaveRule.PER_20_DAYS)
+    leave_days_per_year = models.PositiveSmallIntegerField(
+        _("paid leave days a year"), default=12, validators=[MinValueValidator(1), MaxValueValidator(60)],
+        help_text=_("Only with 'A fixed number of days a year': earned month by month for the months worked."))
+    leave_carry_forward_limit = models.PositiveSmallIntegerField(
+        _("most days carried to the next year"), null=True, blank=True, default=30,
+        validators=[MaxValueValidator(365)],
+        help_text=_("Leave above this lapses at the end of December. Empty = no limit. The Labour Code allows "
+                    "30."))
     payslip_two_per_page = models.BooleanField(_("print two payslips on one A4 sheet"), default=False)
     payslip_style = models.CharField(_("payslip design"), max_length=10, choices=PayslipStyle.choices,
                                      default=PayslipStyle.CLASSIC)

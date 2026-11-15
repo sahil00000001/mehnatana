@@ -1,0 +1,109 @@
+{% extends "base.html" %}{% load i18n mtn %}
+{% block content %}
+<div class="status-box{% if not s.is_settled %} inactive{% endif %}">
+  <span class="status-pill{% if not s.is_settled %} off{% endif %}">{{ s.get_status_display }}</span>
+  <span>{{ emp.emp_code }} · {{ emp.designation }} · {% blocktranslate with j=emp.date_of_joining|dmy l=emp.date_of_leaving|dmy r=emp.get_leaving_reason_display %}joined {{ j }}, left {{ l }} ({{ r }}){% endblocktranslate %} ·
+    {% blocktranslate with y=length.0 m=length.1 %}service {{ y }} years {{ m }} months{% endblocktranslate %}</span>
+  <a href="{% url 'employees:detail' emp.pk %}">{% translate "Open the person's page" %}</a>
+</div>
+{% for n in notes %}<div class="msg msg-warning">{{ n }}</div>{% endfor %}
+
+<div class="actions">
+  <a class="btn btn-primary" href="{% url 'settlements:statement' s.pk %}">{% translate "Print the statement" %}</a>
+  {% if not s.is_settled %}
+  <form method="post" action="{% url 'settlements:work_out' s.pk %}" class="inline" data-confirm="{% translate 'Work out the salary, gratuity, leave and advance again from the records? Your other amounts are kept.' %}">{% csrf_token %}
+    <button type="submit" class="btn">{% translate "Work out again" %}</button></form>
+  {% endif %}
+</div>
+
+{% if form %}
+<form method="post" class="form form-wide" novalidate>
+  {% csrf_token %}
+  {% include "includes/form_errors.html" %}
+  <fieldset><legend>{% translate "To be paid to the person" %}</legend>
+    <div class="field"><span class="label">{% translate "Salary not paid yet" %}</span>
+      <div class="strong">₹{{ s.pending_salary|inr }}</div>
+      <div class="help">{% for e in earnings %}{% if e.key == "pending_salary" %}{% if e.detail %}{{ e.detail }}. {% endif %}{% endif %}{% endfor %}{% translate "Net pay of finalised months not marked paid. Settling marks them paid." %}</div></div>
+    {% include "includes/field.html" with field=form.bonus %}
+    {% include "includes/field.html" with field=form.incentive %}
+    {% include "includes/field.html" with field=form.overtime %}
+    {% include "includes/field.html" with field=form.reimbursements %}
+    {% include "includes/field.html" with field=form.leave_days %}
+    {% include "includes/field.html" with field=form.leave_day_rate %}
+    <p class="muted small">{% blocktranslate with t=s.leave_encashment|inr %}Leave encashment = days × pay for one day: ₹{{ t }}. PayCore fills in the leave balance on the last working day.{% endblocktranslate %}</p>
+    {% include "includes/field.html" with field=form.gratuity %}
+    {% include "includes/field.html" with field=form.notice_pay %}
+    {% include "includes/field.html" with field=form.other_earnings %}
+    {% include "includes/field.html" with field=form.other_earnings_note %}
+  </fieldset>
+  <fieldset><legend>{% translate "To be recovered from the person" %}</legend>
+    {% include "includes/field.html" with field=form.advance_recovery %}
+    {% include "includes/field.html" with field=form.notice_recovery %}
+    {% include "includes/field.html" with field=form.tds %}
+    {% include "includes/field.html" with field=form.other_deductions %}
+    {% include "includes/field.html" with field=form.other_deductions_note %}
+  </fieldset>
+  <fieldset><legend>{% translate "Statement" %}</legend>
+    {% include "includes/field.html" with field=form.statement_date %}
+    {% include "includes/field.html" with field=form.remarks %}
+  </fieldset>
+  <div class="actions"><button type="submit" class="btn btn-primary">{% translate "Save" %}</button></div>
+</form>
+{% endif %}
+
+<h2>{% translate "Summary" %}</h2>
+<table class="ledger details">
+  <tr><th>{% translate "To be paid" %}</th><td class="num">₹{{ s.total_earnings|inr }}</td></tr>
+  <tr><th>{% translate "To be recovered" %}</th><td class="num">₹{{ s.total_deductions|inr }}</td></tr>
+  <tr class="totals"><th>{% if s.net_payable < 0 %}{% translate "The person owes the business" %}{% else %}{% translate "Net amount to pay" %}{% endif %}</th>
+    <td class="num strong">₹{% if s.net_payable < 0 %}{{ s.net_payable|inr|cut:"-" }}{% else %}{{ s.net_payable|inr }}{% endif %}</td></tr>
+  {% if s.is_settled %}
+  <tr><th>{% translate "Paid on" %}</th><td>{{ s.paid_on|dmy }} · {{ s.get_payment_mode_display }}{% if s.payment_reference %} · {{ s.payment_reference }}{% endif %}</td></tr>
+  {% endif %}
+</table>
+
+{% if s.is_settled %}
+<table class="ledger compact">
+  <thead><tr><th>{% translate "Item" %}</th><th>{% translate "Details" %}</th><th class="num">₹</th></tr></thead>
+  <tbody>
+  {% for i in earnings %}{% if i.amount %}<tr><td>{{ i.label }}</td><td class="small">{{ i.detail }}</td><td class="num">{{ i.amount|inr }}</td></tr>{% endif %}{% endfor %}
+  {% for i in deductions %}{% if i.amount %}<tr><td>{% translate "Less:" %} {{ i.label }}</td><td class="small">{{ i.detail }}</td><td class="num">−{{ i.amount|inr }}</td></tr>{% endif %}{% endfor %}
+  </tbody>
+</table>
+{% if s.remarks %}<p>{{ s.remarks|linebreaksbr }}</p>{% endif %}
+<form method="post" action="{% url 'settlements:reopen' s.pk %}" class="actions" data-confirm="{% translate 'Reopen this settlement? The salary months are marked not paid again, and the advance recovered and the leave paid out are taken back.' %}">
+  {% csrf_token %}<button type="submit" class="btn">{% translate "Reopen to change it" %}</button>
+</form>
+{% else %}
+<div class="box">
+  <h2>{% translate "Settle" %}</h2>
+  {% if blockers %}
+    {% for b in blockers %}<div class="msg msg-error">{{ b }}</div>{% endfor %}
+  {% else %}
+  <p>{% translate "When the amount is paid, write how and when, and press Settle. The salary months in it are marked paid, the advance is recovered, and the leave paid out is taken off the leave balance." %}</p>
+  <form method="post" action="{% url 'settlements:settle' s.pk %}" class="form" novalidate data-confirm="{% translate 'Settle this full and final settlement now?' %}">
+    {% csrf_token %}
+    {% include "includes/form_fields.html" with form=settle_form %}
+    <div class="actions"><button type="submit" class="btn btn-primary">{% translate "Settle" %}</button></div>
+  </form>
+  {% endif %}
+</div>
+<form method="post" action="{% url 'settlements:delete' s.pk %}" class="actions" data-confirm="{% translate 'Delete this draft settlement?' %}">
+  {% csrf_token %}<button type="submit" class="link-button">{% translate "Delete this draft" %}</button>
+</form>
+{% endif %}
+
+<div class="box" id="signed">
+  <h2>{% translate "Signed copy" %}</h2>
+  {% if s.signed_copy %}
+  <p>{% blocktranslate with d=s.signed_uploaded_at|date:"d-m-Y" %}Uploaded on {{ d }}.{% endblocktranslate %} <a class="btn" href="{% url 'settlements:signed_copy' s.pk %}">{% translate "Download the signed copy" %}</a></p>
+  {% else %}
+  <p class="muted">{% translate "Print the statement, get it signed by the person, then scan or photograph it and upload it here. It is kept as the official record." %}</p>
+  {% endif %}
+  <form method="post" action="{% url 'settlements:upload_signed' s.pk %}" enctype="multipart/form-data" class="form" novalidate>
+    {% csrf_token %}
+    {% include "includes/form_fields.html" with form=signed_form %}
+    <div class="actions"><button type="submit" class="btn">{% if s.signed_copy %}{% translate "Replace the signed copy" %}{% else %}{% translate "Upload the signed copy" %}{% endif %}</button></div>
+  </form>
+</div>
+{% endblock %}

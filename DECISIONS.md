@@ -174,6 +174,36 @@ README §0 rule 6: where the README was unclear, the simplest behaviour that kee
 - With OFF, when minimum wages are entered, a line whose Basic + DA + other allowance is below the minimum for the
   days paid gets a note (and the optional check can stop the upload). The by-days page still works (salary heads).
 
+## Date of leaving, leave records, attendance history, full and final settlement (15-11-2026)
+
+Asked for by the owner for every company and every employee.
+
+- **Date of leaving.** Every employee page has a Date of leaving box, separate from Active / Inactive. It sets or
+  changes the last working day (the old "Relieve employee"). The same rules apply on the page and in the employee
+  Excel list (new optional columns Date of Leaving and Reason for Leaving; an empty cell keeps the saved date):
+  never before joining; never against a finalised month (a date before the days already paid, or moving a date
+  later across a finalised month the person was left out of); never after a settled full and final settlement.
+- **Leave year** is January to December. Leave **taken** is the Paid leave column of finalised months; leave
+  **earned** follows Settings → Leave rules: 1 day for every 20 days present (Labour Code, the default), a fixed
+  number of days a year (earned month by month for the days employed), or no balances. Leave is counted in half
+  days, rounded down. At most 30 days (the Labour Code limit; can be changed or emptied) are carried to the next
+  year; the rest lapses. Only finalised months count. Balances from before PayCore and corrections are stored as
+  leave entries; nothing else is stored.
+- **Attendance reports** read the stored salary months only: any range of months, everyone or one person, staff
+  working now, who left, or everyone. Draft months are marked, and so are take-home months (their paid days are
+  calculated from the amount, not attendance). Absent = LOP (days not paid).
+- **Full and final settlement.** One per person. PayCore fills in: salary of finalised months not marked paid;
+  gratuity (Code on Social Security: 15 days' wages ÷ 26 per year of service, a last part year counted if more
+  than six months; due after 5 years, after 1 year for fixed-term, and on death without the 5 years; capped at
+  ₹20,00,000; wages = Basic + DA + other allowance, at least half the monthly salary, and with the minimum-wage
+  split Basic is the minimum wage); leave encashment (leave balance × (Basic + DA) ÷ 26); outstanding advances.
+  Every amount can be changed; bonus, overtime, reimbursements, notice pay and others are typed in. A month still
+  in draft for the person stops settling. Settling marks those salary months paid, recovers the advances and takes
+  the leave paid out off the balance; reopening takes it all back. While settled, the months whose salary it paid
+  cannot be reopened or deleted and the date of leaving cannot change. The statement prints with a receipt for the
+  person to sign; the signed scan (PDF/JPG/PNG, 4 MB) is kept with it.
+- Home shows a notice for anyone who left in the last 60 days without a settled settlement.
+
 ## Inactive staff (14-11-2026)
 
 - `Employee.Status.INACTIVE` with `inactive_from` (the 1st of a month not finalised yet): left out of

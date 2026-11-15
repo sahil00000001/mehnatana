@@ -30,6 +30,12 @@
   <dt id="inactive">{% translate "How do I leave a person out of the attendance sheet for now, without relieving them?" %}</dt>
   <dd>{% translate "Open the person's page and press Make inactive, choosing the month from which they are left out. They are then left out of the attendance sheet, registers and salary from that month on. Press Make active again to bring them back. Finalised months never change." %}</dd>
 
+  <dt id="leaving">{% translate "Someone is leaving. What do I do?" %}</dt>
+  <dd>{% translate "Open the person's page and press Set date of leaving: write the last working day and the reason. They are paid up to that day and left out of the months after it. For many people at once, fill the Date of Leaving and Reason for Leaving columns of the employee Excel list. Then press Start full and final settlement: PayCore fills in the unpaid salary, gratuity, leave encashment and advance; add bonus, overtime, reimbursements and the rest. Print the statement, pay, press Settle, and upload the signed copy. Their records stay in PayCore for good." %}</dd>
+
+  <dt id="leave">{% translate "Where are leave balances and attendance reports?" %}</dt>
+  <dd>{% translate "Employees → Leave records shows the leave earned, taken and left for everyone, year by year (how leave is earned is in Settings → Leave rules). Reports → Attendance report shows days present, absent and on leave for any month or year, and can be downloaded as Excel. Each person's page has Attendance and leave history, also for staff who have left." %}</dd>
+
   <dt id="sheet-checks">{% translate "Can I change the checks made on the monthly sheet?" %}</dt>
   {% url 'companies:checks' as checks_url %}
   <dd>{% blocktranslate %}Yes: <a href="{{ checks_url }}">Settings → Attendance sheet checks</a>. Switch checks off (for example, allow empty rows or more overtime) or switch extra ones on (days present not more than working days, weekly offs filled in, a limit on paid leave, pay not below the minimum wage). The checks that keep the salary correct are always on.{% endblocktranslate %}</dd>

@@ -1013,7 +1013,14 @@ def reopen_blockers(run):
     if PayrollRun.objects.filter(company=run.company, month__gt=run.month,
                                  status=PayrollRun.Status.FINALISED).exists():
         return [_("Only the latest finalised month can be reopened.")]
-    return []
+    return _settled_blockers(run)
+
+
+def _settled_blockers(run):
+    from settlements.service import settled_with_salary_of
+
+    return [_("The full and final settlement of %(name)s paid this month's salary. Reopen that settlement first.")
+            % {"name": s.employee.full_name} for s in settled_with_salary_of(run)]
 
 
 def reopen(run, user, reason, request=None):
@@ -1049,7 +1056,7 @@ def delete_run_blockers(run):
     if later:
         return [_("%(later)s is finalised. Reopen it first: months are deleted from the latest back.")
                 % {"later": later.label}]
-    return []
+    return _settled_blockers(run)
 
 
 def month_upload_names(run):

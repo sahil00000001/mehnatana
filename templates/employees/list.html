@@ -5,6 +5,9 @@
   <a class="btn" href="{% url 'employees:upload' %}">{% translate "Upload from Excel" %}</a>
   <a class="btn" href="{% url 'advances:list' %}">{% translate "Advances" %}</a>
   <a class="btn" href="{% url 'letters:index' %}">{% translate "Letters" %}</a>
+  <a class="btn" href="{% url 'leave:balances' %}">{% translate "Leave records" %}</a>
+  <a class="btn" href="{% url 'reports:attendance_history' %}">{% translate "Attendance report" %}</a>
+  <a class="btn" href="{% url 'settlements:index' %}">{% translate "Full and final settlements" %}</a>
 </div>
 <p class="table-tools">
   <a href="{% url 'employees:export' %}">{% translate "Download list (Excel)" %}</a>

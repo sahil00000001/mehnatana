@@ -7,7 +7,9 @@ from django.urls import reverse
 from advances.models import Advance
 from core.testing import NOV, DemoTestCase
 from employees.models import Department, Designation, Employee
+from leave.models import LeaveEntry
 from payroll.models import PayrollRun
+from settlements.models import Settlement
 
 
 class IsolationTest(DemoTestCase):
@@ -21,6 +23,10 @@ class IsolationTest(DemoTestCase):
                                                   amount=3000, monthly_installment=1000)
         cls.anps_run = PayrollRun.objects.get(company=cls.anps, month=NOV)
         cls.anps_line = cls.anps_run.lines.get(employee=cls.seema)
+        cls.anps_settlement = Settlement.objects.create(company=cls.anps, employee=cls.seema,
+                                                        statement_date=date(2026, 11, 30), bonus=1000)
+        cls.anps_leave = LeaveEntry.objects.create(company=cls.anps, employee=cls.seema, date=date(2026, 11, 1),
+                                                   days=D(5), kind=LeaveEntry.Kind.OPENING)
 
     def anps_urls(self):
         e, line = self.seema.pk, self.anps_line.pk
@@ -37,7 +43,25 @@ class IsolationTest(DemoTestCase):
             reverse("files_upload", args=[self.anps_run.pk]),
             reverse("reports:payslip", args=[NOV, line]),
             reverse("letters:new", args=["appointment"]) + f"?employee={e}",
+            reverse("reports:employee_history", args=[e]),
+            reverse("leave:correct", args=[e]),
+            reverse("settlements:for_employee", args=[e]),
+            reverse("settlements:detail", args=[self.anps_settlement.pk]),
+            reverse("settlements:statement", args=[self.anps_settlement.pk]),
+            reverse("settlements:signed_copy", args=[self.anps_settlement.pk]),
         ]
+
+    def test_post_only_actions_give_404(self):
+        pk = self.anps_settlement.pk
+        for url in [reverse("settlements:work_out", args=[pk]), reverse("settlements:settle", args=[pk]),
+                    reverse("settlements:reopen", args=[pk]), reverse("settlements:delete", args=[pk]),
+                    reverse("settlements:upload_signed", args=[pk]),
+                    reverse("leave:delete_entry", args=[self.anps_leave.pk])]:
+            with self.subTest(url=url):
+                self.assertEqual(self.client.post(url, {"paid_on": "2026-11-30", "payment_mode": "Cash"}).status_code,
+                                 404)
+        self.assertTrue(Settlement.objects.filter(pk=pk, bonus=1000, status="DRAFT").exists())
+        self.assertTrue(LeaveEntry.objects.filter(pk=self.anps_leave.pk).exists())
 
     def test_get_gives_404(self):
         for url in self.anps_urls():
@@ -56,7 +80,9 @@ class IsolationTest(DemoTestCase):
         for url in [reverse("employees:list") + "?status=ALL", reverse("employees:list") + "?q=Seema",
                     reverse("advances:list") + "?status=ALL", reverse("payroll:month", args=[NOV]),
                     reverse("employees:organisation"), reverse("companies:opening_balances"),
-                    reverse("letters:index"), reverse("home"), reverse("employees:export")]:
+                    reverse("letters:index"), reverse("home"), reverse("employees:export"),
+                    reverse("leave:balances") + "?staff=all", reverse("leave:opening"), reverse("settlements:index"),
+                    reverse("reports:attendance_history") + "?staff=all"]:
             with self.subTest(url=url):
                 response = self.client.get(url)
                 self.assertEqual(response.status_code, 200)
@@ -92,7 +118,8 @@ class SmokeTest(DemoTestCase):
             "home", "employees:list", "employees:add", "employees:upload", "employees:organisation",
             "employees:departments", "employees:designations", "payroll:months", "advances:list", "advances:add",
             "letters:index", "reports:index", "companies:index", "companies:company", "companies:payroll",
-            "companies:opening_balances", "help", "password_change",
+            "companies:opening_balances", "help", "password_change", "companies:leave", "leave:balances",
+            "leave:opening", "settlements:index", "reports:attendance_history",
         ]
         for name in urls:
             with self.subTest(url=name):

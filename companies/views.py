@@ -20,7 +20,7 @@ from payroll.forms import UploadForm
 from payroll.models import PayrollRun
 from statutory.rates import has_pt_slabs
 
-from .forms import CompanyDetailsForm, OpeningBalanceForm, PayrollRulesForm, PayslipDesignForm
+from .forms import CompanyDetailsForm, LeaveRulesForm, OpeningBalanceForm, PayrollRulesForm, PayslipDesignForm
 
 OPENING_KIND = "opening"
 OPENING_FIELDS = ["ytd_gross", "ytd_tds", "ytd_pt", "prev_employer_income", "prev_employer_tds"]
@@ -124,6 +124,21 @@ def sheet_checks(request):
     return page(request, "companies/checks.html", _("Attendance sheet checks"),
                 _("Tick the checks you want when a sheet is uploaded or a person is changed, then press Save."),
                 rows=rows, always_on=checks.ALWAYS_ON, has_errors=bool(errors))
+
+
+@company_required
+def leave_rules(request):
+    company = request.company
+    before = snapshot(company)
+    form = LeaveRulesForm(request.POST or None, instance=company)
+    if request.method == "POST" and form.is_valid():
+        company = form.save()
+        audit(request, "settings.leave", company, {"changes": diff(before, snapshot(company))})
+        messages.success(request, _("Leave rules saved. Leave records are worked out with them from now on."))
+        return redirect("companies:leave")
+    return page(request, "companies/leave.html", _("Leave rules"),
+                _("How paid leave is earned and carried to the next year. The leave year is January to December."),
+                form=form)
 
 
 @company_required

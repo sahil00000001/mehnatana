@@ -119,6 +119,10 @@ def save_employees(company, rows, user, request=None):
             for name in ("date_of_birth", "date_of_joining"):
                 if row.get(name):
                     setattr(emp, name, row[name])
+            if row.get("date_of_leaving"):  # an empty cell keeps the saved date (removing it is on the page)
+                emp.date_of_leaving, emp.status = row["date_of_leaving"], Employee.Status.RELIEVED
+            if row.get("leaving_reason") and emp.date_of_leaving:
+                emp.leaving_reason = row["leaving_reason"]
             if row.get("aadhaar"):
                 emp.aadhaar = row["aadhaar"]
             if row.get("old_regime_deductions_annual") is not None:

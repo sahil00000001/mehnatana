@@ -3,7 +3,7 @@
 {% if not form.fields.employee.queryset.exists %}
 <div class="msg msg-warning">
   {% if slug == "appointment" %}{% translate "There is nobody working now. Add an employee first." %}
-  {% else %}{% translate "Nobody has been relieved yet. Relieve the person from their page under Employees first." %}{% endif %}
+  {% else %}{% translate "Nobody has left yet. Set the date of leaving on the person's page under Employees first." %}{% endif %}
 </div>
 {% endif %}
 <div class="box form">
