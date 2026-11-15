@@ -48,8 +48,7 @@ class EsiCorrectionTest(take_home.SplitCase):
                              (ee_esi, incentive, net, days, esi_wage), code)
         run.refresh_from_db()
         self.assertTrue(run.is_final)
-        self.assertEqual(run.revision_no, 1)
-        self.assertIn("as on the ESIC portal", run.reopen_reason)
+        self.assertEqual((run.revision_no, run.reopen_reason), (0, ""))  # not marked "Revised"
         self.assertTrue(AuditLog.objects.filter(action="payroll.esi_correction").exists())
         register = self.client.get(reverse("reports:register", args=[run.month]))
         self.assertNotContains(register, ">158<")
@@ -77,3 +76,32 @@ class EsiCorrectionTest(take_home.SplitCase):
         call_command("fix_take_home_esi", stdout=out)
         self.assertIn("SRKS November 2026 (draft): worked out again", out.getvalue())
         self.assertEqual(self.line("E002").ee_esi, D(117))
+
+
+class UndoRevisionMarkTest(take_home.SplitCase):
+    """Migration 0007: the months the ESI correction marked as revised are not shown as "Revised"."""
+
+    def test_mark_taken_off_and_an_earlier_reopen_reason_put_back(self):
+        from importlib import import_module
+
+        from django.apps import apps
+
+        migration = import_module("payroll.migrations.0007_undo_esi_revision_mark")
+        with self.today_is(date(2026, 11, 30)):
+            self.finalise_november()
+        run = self.run_for()
+        run.revision_no, run.reopen_reason = 1, migration.ESI_CORRECTION_NOTE
+        run.save()
+        migration.undo_mark(apps, None)
+        run.refresh_from_db()
+        self.assertEqual((run.revision_no, run.reopen_reason), (0, ""))
+        AuditLog.objects.create(company=self.srks, action="payroll.reopen", object_type="payroll.PayrollRun",
+                                object_id=str(run.pk), details={"reason": "Wrong days for E002", "revision_no": 1})
+        run.revision_no, run.reopen_reason = 2, migration.ESI_CORRECTION_NOTE
+        run.save()
+        migration.undo_mark(apps, None)
+        run.refresh_from_db()
+        self.assertEqual((run.revision_no, run.reopen_reason), (1, "Wrong days for E002"))
+        for name in ("reports:register", "reports:attendance", "reports:payslips"):
+            self.assertNotContains(self.client.get(reverse(name, args=[run.month])), "Revised")
+        self.assertNotContains(self.client.get(reverse("payroll:months")), "Revised")

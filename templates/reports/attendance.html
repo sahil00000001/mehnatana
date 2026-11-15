@@ -3,7 +3,7 @@
 {% block content %}
 <div class="sheet landscape">
   {% if draft %}<div class="watermark">{% translate "DRAFT — not final" %}</div>{% endif %}
-  <h1 class="doc-title">{{ title }}{% if revised %} <span class="revised">{% translate "Revised" %}</span>{% endif %}</h1>
+  <h1 class="doc-title">{{ title }}</h1>
   <p class="lh-sub">{{ company.legal_name }}, {{ company.address }}{% if company.lin %} · LIN {{ company.lin }}{% endif %}</p>
   <p class="lh-sub">{% blocktranslate with dim=days_in_month wd=month_working week=company.working_week_label %}Days in the month: {{ dim }} · Working days: {{ wd }} · {{ week }}{% endblocktranslate %}</p>
   <table class="print small register">

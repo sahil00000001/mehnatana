@@ -243,8 +243,8 @@ def reopen(request, month):
         except service.PayrollError as exc:
             messages.error(request, str(exc))
             return redirect("payroll:month", month=month)
-        messages.warning(request, _("%(month)s is open again. Make the changes, then finalise it again. "
-                                    "Payslips will say 'Revised'.") % {"month": run.label})
+        messages.warning(request, _("%(month)s is open again. Make the changes, then finalise it again.")
+                         % {"month": run.label})
         return redirect("payroll:month", month=month)
     return page(request, "payroll/reopen.html", _("Reopen %(month)s") % {"month": run.label},
                 _("Write why you are reopening the month, then press Reopen."), run=run, form=form, blockers=blockers)

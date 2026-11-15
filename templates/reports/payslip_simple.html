@@ -4,7 +4,7 @@
     {% if company.logo %}<img src="{% url 'files_logo' %}" alt="">{% endif %}
     <div class="ps-name">{{ company.trade_name }}</div>
     <div class="ps-sub">{{ company.address }}</div>
-    <div class="ps-title">{% blocktranslate with month=period_start|month_label %}Salary slip — {{ month }}{% endblocktranslate %} <span class="ps-sub">({% translate "Form V" %})</span>{% if revised %} <span class="revised">{% translate "Revised" %}</span>{% endif %}</div>
+    <div class="ps-title">{% blocktranslate with month=period_start|month_label %}Salary slip — {{ month }}{% endblocktranslate %} <span class="ps-sub">({% translate "Form V" %})</span></div>
   </header>
 
   <table class="print ps-who">

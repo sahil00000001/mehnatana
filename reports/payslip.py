@@ -108,6 +108,6 @@ def preview_context(company):
         month, issued = month_start(company.payroll_start_month), timezone.now()
     return {
         "slip": slip_context(line, D(0)), "company": company, "issue_date": timezone.localtime(issued).date(),
-        "period_start": month, "period_end": month_end(month), "two_per_page": False, "revised": False,
+        "period_start": month, "period_end": month_end(month), "two_per_page": False,
         "is_sample": line.pk is None,
     }

@@ -103,7 +103,7 @@ def _n(value):
 
 
 def _print_flags(run):
-    return {"draft": not run.is_final, "revised": run.revision_no > 0}
+    return {"draft": not run.is_final}
 
 
 # ---------------------------------------------------------------- Home

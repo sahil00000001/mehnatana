@@ -1153,12 +1153,9 @@ def correct_take_home_esi(run):
         line.save(update_fields=["incentive_pay", "gross", "code_wages", "ee_esi", "er_esi", "total_deductions",
                                  "employer_cost", "updated_at"])
         changed.append((line, old_esi))
-    if changed:
-        run.revision_no += 1
-        run.reopen_reason = ESI_CORRECTION_NOTE
-        run.save(update_fields=["revision_no", "reopen_reason", "updated_at"])
+    if changed:  # a correction, not a reopening: the month is not marked revised
         audit(None, "payroll.esi_correction", run, {
-            "month": str(run.month), "revision_no": run.revision_no,
+            "month": str(run.month), "note": ESI_CORRECTION_NOTE,
             "employees": [l.code for l, _old in changed],
             "employee_esi_before": sum((old for _l, old in changed), ZERO),
             "employee_esi_after": sum((l.ee_esi for l, _old in changed), ZERO)}, company=run.company)
