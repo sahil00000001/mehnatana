@@ -1,0 +1,28 @@
+{% load i18n mtn %}{# Attendance and leave of a person who left: the settlement page and the printed statement. #}
+<table class="{% if print %}print small{% else %}ledger compact{% endif %}">
+  <thead><tr><th>{% translate "Attendance (finalised months)" %}</th>
+    <th class="num">{% blocktranslate with y=att.year %}January {{ y }} to the last working day{% endblocktranslate %}</th>
+    <th class="num">{% if att.first_month %}{% blocktranslate with m=att.first_month|month_label %}Whole service in PayCore (from {{ m }}){% endblocktranslate %}{% else %}{% translate "Whole service in PayCore" %}{% endif %}</th></tr></thead>
+  <tbody>
+    <tr><td>{% translate "Salary months" %}</td><td class="num">{{ att.this_year.months }}</td><td class="num">{{ att.service.months }}</td></tr>
+    <tr><td>{% translate "Days worked (present)" %}</td><td class="num">{{ att.this_year.present|num }}</td><td class="num">{{ att.service.present|num }}</td></tr>
+    <tr><td>{% translate "Days on paid leave" %}</td><td class="num">{{ att.this_year.paid_leave|num }}</td><td class="num">{{ att.service.paid_leave|num }}</td></tr>
+    <tr><td>{% translate "Weekly offs and holidays" %}</td><td class="num">{{ att.this_year.week_off_holiday|num }}</td><td class="num">{{ att.service.week_off_holiday|num }}</td></tr>
+    <tr><td>{% translate "Days absent (without pay)" %}</td><td class="num">{{ att.this_year.lop|num }}</td><td class="num">{{ att.service.lop|num }}</td></tr>
+    <tr><td><strong>{% translate "Days paid" %}</strong></td><td class="num"><strong>{{ att.this_year.paid_days|num }}</strong></td><td class="num"><strong>{{ att.service.paid_days|num }}</strong></td></tr>
+  </tbody>
+</table>
+{% if att.keeps %}
+<table class="{% if print %}print small{% else %}ledger compact{% endif %}">
+  <thead><tr><th>{% blocktranslate with y=att.year %}Leave account, {{ y }}{% endblocktranslate %}</th><th class="num">{% translate "Days" %}</th></tr></thead>
+  <tbody>
+    <tr><td>{% translate "Brought forward from last year" %}</td><td class="num">{{ att.leave.opening|num }}</td></tr>
+    <tr><td>{% translate "Earned this year" %}</td><td class="num">{{ att.leave.earned|num }}</td></tr>
+    {% if att.leave.added %}<tr><td>{% translate "Added or corrected" %}</td><td class="num">{{ att.leave.added|num }}</td></tr>{% endif %}
+    <tr><td>{% translate "Taken this year (paid leave)" %}</td><td class="num">{{ att.leave.taken|num }}</td></tr>
+    <tr><td><strong>{% translate "Balance on the last working day" %}</strong></td><td class="num"><strong>{{ att.leave.on_leaving|num }}</strong></td></tr>
+    <tr><td>{% translate "Paid out in this settlement (leave encashment)" %}</td><td class="num">{{ att.leave.paid_out|num }}</td></tr>
+    <tr><td>{% translate "Left after this settlement" %}</td><td class="num">{{ att.leave.left|num }}</td></tr>
+  </tbody>
+</table>
+{% endif %}

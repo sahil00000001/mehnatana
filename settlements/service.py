@@ -55,6 +55,21 @@ def service_length(doj, dol):
     return years, max(months, 0), counted
 
 
+def service_ymd(doj, dol):
+    """Length of service as (years, months, days), counting both the joining day and the last working day."""
+    after = dol + timedelta(days=1)
+    years, months, days = after.year - doj.year, after.month - doj.month, after.day - doj.day
+    if days < 0:  # borrow the days of the month before
+        months -= 1
+        days += (after.replace(day=1) - timedelta(days=1)).day
+    if months < 0:
+        years -= 1
+        months += 12
+    if years < 0:
+        return 0, 0, 0
+    return years, months, days
+
+
 def monthly_wages(company, emp, on):
     """Wages for one month on the day: Basic + DA (+ other allowance), never less than half of the monthly salary
     (the Labour Code's 50% rule). With the minimum-wage split, Basic is the minimum wage (or the salary, if lower).
@@ -271,3 +286,31 @@ def settled_with_salary_of(run):
     ids = set(run.lines.values_list("pk", flat=True))
     return [s for s in Settlement.objects.filter(company=run.company, status=Settlement.Status.SETTLED)
             .select_related("employee") if any(item["line"] in ids for item in s.salary_months)]
+
+
+# ---------------------------------------------------------------- attendance and leave on the statement
+def attendance_and_leave(settlement):
+    """Days worked, on leave and absent (finalised salary months), and the leave account on the last working day.
+
+    year: the leave year of leaving (January to the last working day); service: every month in PayCore."""
+    company, emp = settlement.company, settlement.employee
+    dol = emp.date_of_leaving
+    lines = list(PayrollLine.objects.filter(company=company, employee=emp, run__status=PayrollRun.Status.FINALISED)
+                 .select_related("run").order_by("run__month"))
+
+    def add_up(chosen):
+        return {"months": len(chosen), "present": sum((l.present for l in chosen), ZERO),
+                "paid_leave": sum((l.paid_leave for l in chosen), ZERO),
+                "week_off_holiday": sum((l.week_off_holiday for l in chosen), ZERO),
+                "lop": sum((l.lop for l in chosen), ZERO), "paid_days": sum((l.paid_days for l in chosen), ZERO)}
+
+    year_lines = [l for l in lines if l.run.month.year == dol.year]
+    out = {"year": dol.year, "this_year": add_up(year_lines), "service": add_up(lines),
+           "first_month": lines[0].run.month if lines else None, "keeps": ledger.keeps_balances(company)}
+    y = ledger.year_of(company, emp, dol.year)
+    paid_out_here = -sum((e.days for e in LeaveEntry.objects.filter(settlement=settlement)), ZERO)
+    on_leaving = y.balance + paid_out_here  # before this settlement paid any of it out
+    out["leave"] = {"opening": y.opening, "earned": y.earned, "added": y.added, "taken": y.taken,
+                    "on_leaving": on_leaving, "paid_out": settlement.leave_days,
+                    "left": on_leaving - settlement.leave_days}
+    return out

@@ -3,7 +3,7 @@
 <div class="status-box{% if not s.is_settled %} inactive{% endif %}">
   <span class="status-pill{% if not s.is_settled %} off{% endif %}">{{ s.get_status_display }}</span>
   <span>{{ emp.emp_code }} · {{ emp.designation }} · {% blocktranslate with j=emp.date_of_joining|dmy l=emp.date_of_leaving|dmy r=emp.get_leaving_reason_display %}joined {{ j }}, left {{ l }} ({{ r }}){% endblocktranslate %} ·
-    {% blocktranslate with y=length.0 m=length.1 %}service {{ y }} years {{ m }} months{% endblocktranslate %}</span>
+    {% blocktranslate with y=length.0 m=length.1 d=length.2 %}service {{ y }} years {{ m }} months {{ d }} days{% endblocktranslate %}</span>
   <a href="{% url 'employees:detail' emp.pk %}">{% translate "Open the person's page" %}</a>
 </div>
 {% for n in notes %}<div class="msg msg-warning">{{ n }}</div>{% endfor %}
@@ -50,6 +50,8 @@
   <div class="actions"><button type="submit" class="btn btn-primary">{% translate "Save" %}</button></div>
 </form>
 {% endif %}
+
+{% include "settlements/_attendance.html" %}
 
 <h2>{% translate "Summary" %}</h2>
 <table class="ledger details">

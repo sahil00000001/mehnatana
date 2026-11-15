@@ -12,9 +12,11 @@ from advances.models import Advance, AdvanceRecovery
 from companies.models import Company
 from core.models import AuditLog, StoredFile
 from employees.models import Department, Designation, Employee, OpeningBalance, SalaryRevision
+from leave.models import LeaveEntry
 from letters.models import IssuedLetter, LetterTemplate
 from payroll import service
 from payroll.models import PayrollLine, PayrollRun
+from settlements.models import Settlement
 
 NOV_2026 = date(2026, 11, 1)
 
@@ -158,6 +160,11 @@ def create_demo():
 def delete_company(company):
     """Remove every row of one company (used only to reset demo data)."""
     AdvanceRecovery.objects.filter(company=company).delete()
+    LeaveEntry.objects.filter(company=company).delete()
+    for settlement in Settlement.objects.filter(company=company):
+        if settlement.signed_copy:
+            settlement.signed_copy.delete(save=False)
+    Settlement.objects.filter(company=company).delete()
     IssuedLetter.objects.filter(company=company).delete()
     LetterTemplate.objects.filter(company=company).delete()
     SalaryRevision.objects.filter(company=company).delete()

@@ -22,6 +22,11 @@ class ServiceLengthTest(DemoTestCase):
         self.assertEqual(service.service_length(date(2020, 1, 1), date(2025, 7, 1)), (5, 6, 6))
         self.assertEqual(service.service_length(date(2015, 8, 1), date(2026, 11, 30)), (11, 4, 11))
 
+    def test_years_months_days(self):
+        self.assertEqual(service.service_ymd(date(2015, 8, 1), date(2026, 11, 30)), (11, 4, 0))
+        self.assertEqual(service.service_ymd(date(2019, 7, 1), date(2026, 11, 14)), (7, 4, 14))
+        self.assertEqual(service.service_ymd(date(2026, 11, 16), date(2026, 11, 16)), (0, 0, 1))
+
     def test_gratuity_after_five_years(self):
         emp = self.employee("E005")  # joined 01-08-2015; Basic 14,000 + other 2,000 of 20,000
         emp.date_of_leaving, emp.leaving_reason = date(2026, 11, 30), "Retired"
@@ -100,7 +105,16 @@ class SettlementFlowTest(DemoTestCase):
         self.assertContains(statement, "Full and Final Settlement")
         self.assertContains(statement, "Uniform deposit returned")
         self.assertContains(statement, "DRAFT — not settled")
-        self.assertContains(statement, "in full and final settlement of all my dues")
+        self.assertContains(statement, "as the full and final settlement of all my dues")
+        self.assertContains(statement, "I will not make any claim in future")
+        self.assertContains(statement, "4 years 8 months 0 days")  # 01-04-2022 to 30-11-2026
+        for text in ("UAN (PF number)", "ESIC IP number", "Employer's PF code", "Days worked (present)",
+                     "Days on paid leave", "Days absent (without pay)", "Balance on the last working day"):
+            self.assertContains(statement, text)
+        att = statement.context["att"]
+        self.assertEqual((att["this_year"]["present"], att["service"]["months"]), (D(26), 1))
+        self.assertEqual((att["leave"]["on_leaving"], att["leave"]["paid_out"], att["leave"]["left"]),
+                         (D(1), D(1), D(0)))
 
     def test_settle_and_reopen(self):
         emp = self.leave_and_finalise()
@@ -118,6 +132,8 @@ class SettlementFlowTest(DemoTestCase):
         self.assertEqual((advance.outstanding, advance.status), (0, "CLOSED"))
         self.assertEqual(LeaveEntry.objects.get(settlement=s).days, D(-1))
         self.assertEqual(ledger.year_of(self.srks, emp, 2026).balance, 0)
+        leave = service.attendance_and_leave(s)["leave"]  # the statement still shows the balance before paying out
+        self.assertEqual((leave["on_leaving"], leave["paid_out"], leave["left"]), (D(1), D(1), D(0)))
         # A settled settlement fixes the month and the date of leaving.
         self.assertIn("full and final settlement", payroll.reopen_blockers(self.run_for())[0])
         response = self.client.post(reverse("employees:relieve", args=[emp.pk]), {

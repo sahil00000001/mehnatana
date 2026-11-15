@@ -1,0 +1,44 @@
+# Manual only (GitHub → Actions → Test company → Run workflow): create, reset or delete the test business
+# Keshav Bhaiya Pvt Ltd (KBPL, 28 staff, made-up details) on the live database. It is opened with the one login,
+# from All companies. See `python manage.py seed_test_company --help`.
+name: Test company
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "create, reset (delete with everything in it and create again) or delete"
+        type: choice
+        options: [create, reset, delete]
+        default: create
+
+concurrency:
+  group: database
+  cancel-in-progress: false
+
+jobs:
+  test-company:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Test company on the live database
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          POSTGRES_SCHEMA: mehnatana
+          DEBUG: "False"
+          SECRET_KEY: test-company-only-not-used-for-requests
+          FILE_STORAGE: database
+          ACTION: ${{ inputs.action }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then echo "DATABASE_URL secret is not set."; exit 1; fi
+          case "$ACTION" in
+            create) python manage.py seed_test_company ;;
+            reset)  python manage.py seed_test_company --reset ;;
+            delete) python manage.py seed_test_company --delete ;;
+            *) echo "Unknown action: $ACTION"; exit 1 ;;
+          esac

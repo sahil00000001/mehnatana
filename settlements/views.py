@@ -123,7 +123,8 @@ def detail(request, pk):
                 s=settlement, emp=emp, form=form, notes=service.notes(settlement),
                 earnings=_items(settlement, EARNINGS), deductions=_items(settlement, DEDUCTIONS),
                 settle_form=SettleForm(settlement=settlement), blockers=service.settle_blockers(settlement),
-                signed_form=SignedCopyForm(), length=service.service_length(emp.date_of_joining, emp.date_of_leaving))
+                signed_form=SignedCopyForm(), length=service.service_ymd(emp.date_of_joining, emp.date_of_leaving),
+                att=service.attendance_and_leave(settlement))
 
 
 @require_POST
@@ -232,11 +233,12 @@ def statement(request, pk):
     settlement = _settlement(request, pk)
     emp = settlement.employee
     net = settlement.net_payable
-    years, months, _counted = service.service_length(emp.date_of_joining, emp.date_of_leaving)
+    years, months, days = service.service_ymd(emp.date_of_joining, emp.date_of_leaving)
     return page(request, "settlements/statement.html",
                 _("Full and final settlement — %(name)s") % {"name": emp.full_name},
                 s=settlement, emp=emp, company=request.company,
                 earnings=[i for i in _items(settlement, EARNINGS) if i["amount"]],
                 deductions=[i for i in _items(settlement, DEDUCTIONS) if i["amount"]],
                 net=abs(net), owes=net < 0, words=engine.amount_in_words(abs(net)), years=years, months=months,
+                days=days, att=service.attendance_and_leave(settlement),
                 back_url=reverse("settlements:detail", args=[settlement.pk]))
