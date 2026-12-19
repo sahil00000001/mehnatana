@@ -141,7 +141,8 @@ class LockedMonthsStayTrueTest(DemoTestCase):
         ctx = service.RunContext(self.srks, DEC)
         run = service.save_inputs(self.srks, DEC, {e.pk: service.RowInput(present=D(27), week_off_holiday=D(4))
                                                   for e in ctx.employees}, self.srks_user)
-        with self.assertRaisesMessage(service.PayrollError, "December 2026 has not started yet"):
+        with self.today_is(date(2026, 11, 20)), \
+                self.assertRaisesMessage(service.PayrollError, "December 2026 has not started yet"):
             service.finalise(run, self.srks_user)
 
     def test_joining_date_cannot_move_past_a_paid_month(self):

@@ -34,7 +34,8 @@ class NoticesTest(DemoTestCase):
         self.assertTrue(any(n.text == "November 2026 salary is not finalised yet" for n in items))
 
     def test_quiet_when_nothing_is_due(self):
-        page = self.client.get(reverse("employees:list"))  # 5 November: dues are a month away
+        with self.today_is(date(2026, 11, 5)):  # 5 November: dues are a month away
+            page = self.client.get(reverse("employees:list"))
         self.assertNotContains(page, "notice-strip")
         self.assertNotContains(page, '<span class="count"')
 
