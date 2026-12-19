@@ -17,7 +17,7 @@ from django.conf import settings
 from django.db import DatabaseError, connection
 from django.utils import timezone
 
-from . import alerts, probes, supabase
+from . import alerts, probes, storage, supabase
 from .models import HealthCheck
 from .state import KeepUpState
 
@@ -140,6 +140,12 @@ def run(state_path, now=None):
         except DatabaseError:  # e.g. the database became read-only because it is full
             log.exception("Health reading not saved; kept for the next run")
             state.pending.append(reading)
+        try:
+            breakdown = storage.measure()
+            if breakdown:
+                storage.save_snapshot(breakdown, now)
+        except DatabaseError:
+            log.exception("Storage breakdown not measured")
     else:
         state.pending.append(reading)
 

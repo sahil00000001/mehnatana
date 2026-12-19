@@ -37,3 +37,22 @@ class HealthCheck(models.Model):
 
     def __str__(self):
         return f"{self.checked_at:%d-%m-%Y %H:%M} {self.source} {'ok' if self.ok else 'DOWN'}"
+
+
+class StorageSnapshot(models.Model):
+    """Where the database storage goes (monitoring/storage.py), measured by the hourly keep-up job.
+
+    One row per India day, overwritten every hour: the Home overview reads today's, the report and the System page
+    compare days. A row is a few kilobytes, so a year of them is well under 1 MB.
+    """
+
+    day = models.DateField(unique=True)
+    measured_at = models.DateTimeField()
+    data = models.JSONField(default=dict)
+
+    class Meta:
+        db_table = "mtn_storage_snapshot"
+        ordering = ["-day"]
+
+    def __str__(self):
+        return f"Storage on {self.day:%d-%m-%Y}"
