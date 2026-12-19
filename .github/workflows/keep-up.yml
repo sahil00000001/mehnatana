@@ -1,0 +1,68 @@
+# Every hour: keep the Supabase database awake, restore it automatically if Supabase paused it, check the live
+# site, save a health reading for the daily report, and email the owner once when something changes.
+# The run stays green during an outage (so GitHub does not send an email every hour); the problem shows as an
+# error note on the run, and the owner gets one email when it starts and one when it ends.
+# Secrets: DATABASE_URL, SUPABASE_ACCESS_TOKEN, SMTP_USER, SMTP_PASSWORD, ALERT_EMAIL_TO (README_RUN.md).
+name: Keep the database up
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: keep-up
+  cancel-in-progress: false
+
+permissions:
+  actions: write   # keep the scheduled workflows switched on (GitHub's 60-day rule for public repositories)
+  contents: read
+
+jobs:
+  keep-up:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Last run's state
+        uses: actions/cache/restore@v4
+        with:
+          path: .keep-up-state.json
+          key: keep-up-state-${{ github.run_id }}
+          restore-keys: keep-up-state-
+      - name: Check and keep up
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          POSTGRES_SCHEMA: mehnatana
+          DEBUG: "False"
+          SECRET_KEY: keep-up-only-not-used-for-requests
+          FILE_STORAGE: database
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          ALERT_EMAIL_TO: ${{ secrets.ALERT_EMAIL_TO }}
+          EMAIL_HOST: smtp.gmail.com
+          EMAIL_PORT: "465"
+          EMAIL_USE_SSL: "True"
+          EMAIL_HOST_USER: ${{ secrets.SMTP_USER }}
+          EMAIL_HOST_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then echo "::error::DATABASE_URL secret is not set."; exit 1; fi
+          python manage.py keep_up --state .keep-up-state.json
+      - name: Remember this run's state
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .keep-up-state.json
+          key: keep-up-state-${{ github.run_id }}
+      - name: Keep the scheduled jobs switched on
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow enable keep-up.yml --repo "$GITHUB_REPOSITORY"
+          gh workflow enable daily-report.yml --repo "$GITHUB_REPOSITORY" || true
