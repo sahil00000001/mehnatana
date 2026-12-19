@@ -72,6 +72,7 @@ INSTALLED_APPS = [
     "letters",
     "leave",
     "settlements",
+    "monitoring",
 ]
 
 MIDDLEWARE = [
@@ -231,11 +232,26 @@ if EMAIL_ENABLED:
     EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
     EMAIL_PORT = int(env("EMAIL_PORT", "587"))
     EMAIL_HOST_USER = env("EMAIL_HOST_USER")
-    EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD")
-    EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
+    EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD").replace(" ", "")  # Gmail shows app passwords in groups of 4
+    # Port 465 (Gmail) is SSL from the start; port 587 uses STARTTLS. Django refuses both at once.
+    EMAIL_USE_SSL = env_bool("EMAIL_USE_SSL", EMAIL_PORT == 465)
+    EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", not EMAIL_USE_SSL)
+    EMAIL_TIMEOUT = 30
     DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", EMAIL_HOST_USER)
 else:
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+
+# ------------------------------------------------------------ monitoring (see README_RUN.md)
+# Used by the GitHub jobs "Keep the database up" and "Daily report", not by the pages of the app.
+REPORT_EMAIL_TO = env_list("REPORT_EMAIL_TO")    # daily report: owner and client
+ALERT_EMAIL_TO = env_list("ALERT_EMAIL_TO")      # alerts: owner only
+REPORT_FROM_NAME = env("REPORT_FROM_NAME", APP_NAME)
+SITE_URL = env("SITE_URL", "https://mypaycore.vercel.app").rstrip("/")
+# Supabase free plan: 500 MB. At the limit Supabase makes the database read-only.
+DB_SIZE_LIMIT_MB = int(env("DB_SIZE_LIMIT_MB", "500"))
+# Lets the keep-up job see whether the project is paused and restore it. Kept only in GitHub secrets.
+SUPABASE_ACCESS_TOKEN = env("SUPABASE_ACCESS_TOKEN")
+SUPABASE_PROJECT_REF = env("SUPABASE_PROJECT_REF")  # empty: taken from the DATABASE_URL user (postgres.<ref>)
 
 # ------------------------------------------------------------ security
 X_FRAME_OPTIONS = "DENY"
