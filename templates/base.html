@@ -47,6 +47,9 @@
 </main>
 <footer class="page footer">
   {% blocktranslate with phone=SUPPORT_PHONE %}Need help? Call {{ phone }}{% endblocktranslate %}
+  {% if DEVELOPER_NAME %}<p class="credit">{% blocktranslate with name=DEVELOPER_NAME %}Developed by <strong>{{ name }}</strong>{% endblocktranslate %}
+    · {% translate "Want software like this for your business? Get in touch:" %}
+    {% if DEVELOPER_EMAIL %}<a href="mailto:{{ DEVELOPER_EMAIL }}">{{ DEVELOPER_EMAIL }}</a>{% endif %}{% if DEVELOPER_PHONE %} · <a href="tel:{{ DEVELOPER_PHONE|cut:" " }}">{{ DEVELOPER_PHONE }}</a>{% endif %}</p>{% endif %}
 </footer>
 <script src="{% static 'js/site.js' %}" defer></script>
 </body>

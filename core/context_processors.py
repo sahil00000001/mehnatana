@@ -62,6 +62,9 @@ def app(request):
         "SUPPORT_PHONE": settings.SUPPORT_PHONE,
         "SUPPORT_EMAIL": settings.SUPPORT_EMAIL,
         "SHOW_NOTICES": settings.SHOW_NOTICES,
+        "DEVELOPER_NAME": settings.DEVELOPER_NAME,
+        "DEVELOPER_EMAIL": settings.DEVELOPER_EMAIL,
+        "DEVELOPER_PHONE": settings.DEVELOPER_PHONE,
     }
     company = getattr(request, "company", None)
     user = getattr(request, "user", None)

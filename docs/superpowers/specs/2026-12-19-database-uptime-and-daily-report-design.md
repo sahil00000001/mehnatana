@@ -243,3 +243,34 @@ Exact wording of each sentence, chart colours and sizes, HTML details, file layo
 - Alerts go to the owner only; the client gets only the daily report.
 - The report shows employee codes and names but never ID or bank numbers.
 - The keep-up job runs every hour at minute 17; Vercel Cron at about 08:30 IST.
+
+## Addendum (19-12-2026): overview widgets on Home and a storage breakdown
+
+The owner asked for widgets at the top of Home showing how much database storage is left and server health, with
+storage as the main concern: **where** the storage is used, by **which company** and by **what kind of data**,
+shown graphically and professionally.
+
+- **Storage snapshot.** The hourly keep-up job measures a breakdown and saves it (`mtn_storage_snapshot`, one row
+  per IST day, overwritten each hour, so it grows by one small row a day):
+  - totals: whole database, PayCore's schema, and "Supabase and system" (the difference);
+  - by kind: uploaded files and logos, salary months, staff records (employees, leave, letters), advances and
+    settlements, audit log, settings and rate tables (everything else in the schema);
+  - by company: each company's share, estimated table by table from its rows' share of the table
+    (`pg_column_size`), plus its files counted exactly from `mtn_stored_file.size` (paths are
+    `private/<kind>/<CODE>/…`). Rows with no company (rate tables, logins, sessions, health readings) are
+    "Shared". Shown as estimates ("about").
+- **Home, top: "System overview", four cards** (pages read only the saved snapshot and the last 24 h of
+  readings: two small queries; any error hides the strip and never breaks Home):
+  1. Database storage: meter of used / left of the limit, %, growth over the last 7 days, "full in about …" when
+     growing. Amber at ≥80 %, red at ≥90 %, always with the words.
+  2. Storage by company: horizontal bars, largest first (top 5 + "Other companies" + "Shared"), the open company
+     marked "(open now)".
+  3. Storage by kind: one stacked bar with a legend and sizes.
+  4. Health: status with icon and label, database response, the last 24 hours as hourly blocks (ok / failed /
+     no reading, each with its label in the tooltip), time of the last check, whether automatic restore is on.
+- **System health & storage page** (`/system/`, login required), opened from the cards: the same, larger, plus a
+  table per company (files, salary, staff, audit log, other, total) and storage over the last 30 days.
+- Charts on these pages are server-drawn inline SVG/HTML (no JavaScript library), following the `dataviz`
+  skill: one hue for magnitude, the fixed categorical order for kinds, status colours only with icon + label,
+  native tooltips.
+- The daily report's storage section uses the same snapshot (adds "by company" and "by kind").

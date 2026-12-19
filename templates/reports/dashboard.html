@@ -1,5 +1,6 @@
-{% extends "base.html" %}{% load i18n mtn %}
+{% extends "base.html" %}{% load i18n mtn monitoring_tags %}
 {% block content %}
+{% system_overview %}
 {% if not active_count %}
 <section class="box box-highlight" aria-labelledby="start-here">
   <h2 id="start-here">{% translate "Start here: add your employees" %}</h2>

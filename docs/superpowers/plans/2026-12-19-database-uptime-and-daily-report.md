@@ -261,3 +261,48 @@ only), Gmail SMTP over SSL, GitHub Actions (`actions/cache` for state), Vercel C
 - [ ] `curl https://mypaycore.vercel.app/health/` → 200 `{"status": "ok", …}`.
 - [ ] Run *Daily report* by hand with `send_even_if_quiet=yes`, `only_to_owner=yes` → green; confirm with the owner
   that the email arrived and looks right.
+
+---
+
+## Added tasks (owner request, 19-12-2026) — run before Task 10
+
+### Task 11: Storage breakdown snapshot
+
+**Files:** Create `monitoring/storage.py`, `monitoring/tests/test_storage.py`; Modify `monitoring/models.py`
+(+ migration), `monitoring/keepup.py`.
+
+**Interfaces:**
+- `StorageSnapshot(day: DateField unique, measured_at: DateTime, data: JSONField)`, `db_table =
+  "mtn_storage_snapshot"`, ordering `-day`.
+- `storage.KINDS` — ordered `(key, label)`: files "Uploaded files and logos", salary "Salary months", staff "Staff
+  records", money "Advances and settlements", audit "Audit log", settings "Settings and rate tables".
+- `storage.kind_of(table: str) -> str` (by the owning model's app/model; unknown → "settings").
+- `storage.measure() -> dict | None` (None when not PostgreSQL): `{"db_bytes", "app_bytes", "other_bytes",
+  "kinds": [{"key", "label", "bytes"}], "companies": [{"id", "code", "name", "bytes", "files_bytes",
+  "by_kind": {key: bytes}}], "shared_bytes"}`.
+- `storage.split_by_company(table_bytes: int, raw_by_company: dict) -> dict` — proportional split (pure function).
+- `storage.save_snapshot(data, now) -> StorageSnapshot` (update_or_create on IST day).
+- keep-up: after a successful database check, `save_snapshot(measure())` (errors logged, never fatal).
+
+- [ ] Tests: `split_by_company(1000, {1: 30, 2: 10, None: 10})` → `{1: 600, 2: 200, None: 200}`; zero raw →
+  all zero; `kind_of("mtn_stored_file") == "files"`, `kind_of("mtn_payroll_line")` → "salary",
+  `kind_of("mtn_audit_log") == "audit"`; `measure()` is None on SQLite; two `save_snapshot` calls the same IST day
+  → one row; keep-up with `storage.measure` patched saves a snapshot.
+
+### Task 12: Home overview strip and the System page
+
+**Files:** Create `monitoring/overview.py`, `templates/monitoring/_overview.html`, `templates/monitoring/system.html`,
+`monitoring/tests/test_overview.py`; Modify `monitoring/urls.py`, `monitoring/views.py`,
+`templates/reports/dashboard.html` (include at the top), `static/css/site.css` (overview styles).
+
+**Interfaces:**
+- `overview.build(company=None) -> dict | None`: latest snapshot + last 24 h of readings → `storage` (used, limit,
+  left, pct, level "ok"/"warn"/"full", growth_7d, full_in_days), `companies` (top 5 + other + shared, each with
+  pct of PayCore, `is_open`), `kinds` (with pct, colour slot), `health` (status, label, db_ms, last_check,
+  hours: 24 × {"label", "state": ok/failed/none}), `restore_on` (bool). None when there is no snapshot yet.
+- `GET /system/` (name `system`, `@login_required`): page with the same plus the per-company table and 30-day
+  storage line.
+
+- [ ] Tests: Home shows "System overview" when a snapshot exists and not when none; a failing `overview.build`
+  does not break Home; `/system/` needs login and lists each company's estimated size; storage level "warn" at
+  80 %, "full" at 90 %; 24 hour blocks with a failed reading marked failed.

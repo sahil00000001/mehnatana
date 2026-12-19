@@ -1,0 +1,53 @@
+{% load i18n %}{% if overview %}{% with s=overview.storage h=overview.health %}
+<section class="ov" aria-labelledby="ov-title">
+  <div class="ov-head">
+    <h2 id="ov-title">{% translate "System overview" %}</h2>
+    <span class="ov-meta">{% blocktranslate with time=overview.measured_at|date:"d M, H:i" %}Storage measured {{ time }}{% endblocktranslate %} · <a href="{% url 'system' %}">{% translate "Full details" %}</a></span>
+  </div>
+  <div class="ov-grid">
+
+    <a class="ov-card" href="{% url 'system' %}#storage">
+      <div class="ov-label">{% translate "Database storage" %}</div>
+      <div class="ov-value">{{ s.left }} <span class="ov-unit">{% translate "left" %}</span></div>
+      <div class="meter meter-{{ s.level }}" role="img" aria-label="{{ s.pct|stringformat:'.1f' }}% {% translate 'used' %}"><span style="width:{{ s.bar|stringformat:'.1f' }}%"></span></div>
+      <div class="ov-note"><strong>{{ s.used }}</strong> {% translate "of" %} {{ s.limit }} {% translate "used" %} ({{ s.pct|stringformat:'.1f' }}%)</div>
+      <div class="ov-note ov-level-{{ s.level }}">{% if s.level == "ok" %}✓{% else %}!{% endif %} {{ s.level_words }}</div>
+      <div class="ov-note">{% if s.growth %}{{ s.growth }} {% translate "in 7 days" %}{% if s.full_in %} · {% translate "full in" %} {{ s.full_in }}{% endif %}{% else %}{% translate "Growth shows after a week of readings" %}{% endif %}</div>
+    </a>
+
+    <a class="ov-card" href="{% url 'system' %}#companies">
+      <div class="ov-label">{% translate "Storage by company" %} <span class="ov-hint">{% translate "estimated" %}</span></div>
+      <ul class="hbars">
+        {% for c in overview.companies %}
+        <li title="{{ c.name }}: {{ c.size }} ({{ c.share|stringformat:'.1f' }}% of PayCore's data)">
+          <span class="hb-name">{{ c.name }}{% if c.is_open %} <em>{% translate "(open now)" %}</em>{% endif %}</span>
+          <span class="hb-bar"><span style="width:{{ c.bar|stringformat:'.1f' }}%"{% if c.is_open %} class="is-open"{% endif %}></span></span>
+          <span class="hb-size">{{ c.size }}</span>
+        </li>
+        {% empty %}<li class="ov-note">{% translate "No company data yet" %}</li>
+        {% endfor %}
+      </ul>
+    </a>
+
+    <a class="ov-card" href="{% url 'system' %}#kinds">
+      <div class="ov-label">{% translate "Storage by kind" %}</div>
+      <div class="ov-value">{{ s.app }} <span class="ov-unit">{% translate "PayCore data" %}</span></div>
+      <div class="stack" role="img" aria-label="{% translate 'Share of PayCore data by kind' %}">{% for k in overview.kinds %}{% if k.pct %}<span style="width:{{ k.pct|stringformat:'.1f' }}%;background:{{ k.colour }}" title="{{ k.label }}: {{ k.size }} ({{ k.pct|stringformat:'.1f' }}%)"></span>{% endif %}{% endfor %}</div>
+      <ul class="legend">
+        {% for k in overview.kinds %}<li><i style="background:{{ k.colour }}"></i>{{ k.label }} <b>{{ k.size }}</b></li>{% endfor %}
+      </ul>
+      <div class="ov-note">{% blocktranslate with size=s.system %}Plus {{ size }} used by Supabase and the database itself{% endblocktranslate %}</div>
+    </a>
+
+    <a class="ov-card" href="{% url 'system' %}#health">
+      <div class="ov-label">{% translate "Server health" %}</div>
+      <div class="ov-status ov-status-{{ h.status }}">{% if h.status == "ok" %}✓{% elif h.status == "unknown" %}?{% elif h.status == "down" %}✕{% else %}!{% endif %} {{ h.label }}</div>
+      <div class="ov-note">{% translate "Database" %} <strong>{% if h.db_ms is not None %}{{ h.db_ms }} ms{% else %}—{% endif %}</strong>{% if h.app_ms is not None %} · {% translate "Site" %} <strong>{{ h.app_ms }} ms</strong>{% endif %}</div>
+      <div class="hours" role="img" aria-label="{% blocktranslate with ok=h.ok_hours checked=h.checked_hours %}{{ ok }} of {{ checked }} checked hours answered{% endblocktranslate %}">{% for hour in h.hours %}<span class="h-{{ hour.state }}" title="{{ hour.label }}"></span>{% endfor %}</div>
+      <div class="ov-note">{% translate "Last 24 hours" %} · {% blocktranslate with ok=h.ok_hours checked=h.checked_hours %}{{ ok }} of {{ checked }} hours answered{% endblocktranslate %}</div>
+      <div class="ov-note">{% if h.job_running %}✓ {% translate "Hourly check and automatic restore running" %}{% else %}! {% translate "Hourly check not seen in the last 2 hours" %}{% endif %}{% if h.last_check %} · {% translate "last check" %} {{ h.last_check|date:"H:i" }}{% endif %}</div>
+    </a>
+
+  </div>
+</section>
+{% endwith %}{% endif %}

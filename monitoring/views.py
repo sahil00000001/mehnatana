@@ -1,10 +1,15 @@
 import logging
 from datetime import timedelta
 
+from django.contrib.auth.decorators import login_required
+
 from django.db import DatabaseError
 from django.http import JsonResponse
 from django.utils import timezone
+from django.utils.translation import gettext as _
 from django.views.decorators.http import require_safe
+
+from core.tenancy import page
 
 from . import probes
 from .models import HealthCheck
@@ -47,3 +52,37 @@ def health(request):
         response = JsonResponse({"status": "ok", "db_ms": db_ms})
     response["Cache-Control"] = "no-store"
     return response
+
+
+def _history_chart(points, width=960, height=240, left=64, bottom=28, top=12, right=16):
+    """Storage used per day as an inline SVG line (no JavaScript): points, grid lines and labels in MB."""
+    if len(points) < 2:
+        return None
+    values = [b / 1024 / 1024 for _d, b in points]
+    high = max(values) * 1.15 or 1
+    step = (width - left - right) / (len(points) - 1)
+    plot_h = height - top - bottom
+
+    def y(mb):
+        return round(top + plot_h - mb / high * plot_h, 1)
+
+    dots = [{"x": round(left + i * step, 1), "y": y(mb), "label": f"{day:%d %b}: {mb:,.1f} MB"}
+            for i, ((day, _b), mb) in enumerate(zip(points, values))]
+    grid = [{"y": y(high * f / 4), "label": f"{high * f / 4:,.1f} MB"} for f in range(5)]
+    last = len(points) - 1
+    ticks = [{"x": dots[i]["x"], "label": f"{points[i][0]:%d %b}",
+              "anchor": "start" if i == 0 else "end" if i == last else "middle"}
+             for i in sorted({0, len(points) // 2, last})]
+    return {"width": width, "height": height, "left": left, "right": width - right, "bottom": height - bottom,
+            "line": " ".join(f"{d['x']},{d['y']}" for d in dots), "dots": dots, "grid": grid, "ticks": ticks,
+            "first": f"{values[0]:,.1f} MB", "last": f"{values[-1]:,.1f} MB"}
+
+
+@login_required
+def system(request):
+    from . import overview
+
+    return page(request, "monitoring/system.html", _("System health and storage"),
+                _("Where the database space goes, by company and by kind of data, and how the database answered."),
+                overview=overview.build(getattr(request, "company", None)), table=overview.company_table(),
+                chart=_history_chart(overview.history()))

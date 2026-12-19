@@ -1,0 +1,65 @@
+{% extends "base.html" %}{% load i18n monitoring_tags %}
+{% block content %}
+{% if not overview %}
+<section class="box"><p>{% translate "Nothing measured yet. The hourly job measures the database and saves it here; check again after the next hour." %}</p></section>
+{% else %}
+{% include "monitoring/_overview.html" %}
+
+<h2 id="storage">{% translate "Storage over the last 30 days" %}</h2>
+{% if chart %}
+<figure class="viz">
+  <svg viewBox="0 0 {{ chart.width }} {{ chart.height }}" width="100%" role="img" aria-labelledby="hist-title">
+    <title id="hist-title">{% blocktranslate with first=chart.first last=chart.last %}Database storage used each day, from {{ first }} to {{ last }}{% endblocktranslate %}</title>
+    {% for g in chart.grid %}<line x1="{{ chart.left }}" x2="{{ chart.right }}" y1="{{ g.y }}" y2="{{ g.y }}" class="grid"/>
+    <text x="{{ chart.left|add:'-8' }}" y="{{ g.y }}" class="ylab" dy="4">{{ g.label }}</text>{% endfor %}
+    <polyline points="{{ chart.line }}" class="line"/>
+    {% for d in chart.dots %}<circle cx="{{ d.x }}" cy="{{ d.y }}" r="4" class="dot"><title>{{ d.label }}</title></circle>{% endfor %}
+    {% for t in chart.ticks %}<text x="{{ t.x }}" y="{{ chart.height }}" class="xlab" dy="-6" text-anchor="{{ t.anchor }}">{{ t.label }}</text>{% endfor %}
+  </svg>
+  <figcaption class="small muted">{% blocktranslate with limit=overview.storage.limit %}Whole database, in MB. The free plan's limit is {{ limit }}; at the limit Supabase makes the database read-only.{% endblocktranslate %}</figcaption>
+</figure>
+{% else %}
+<p class="muted">{% translate "The line appears after two days of measurements." %}</p>
+{% endif %}
+
+<h2 id="companies">{% translate "Storage by company" %}</h2>
+<p class="small muted">{% translate "Estimated: each table's size is shared out by each company's share of its rows. Uploaded files are counted exactly." %}</p>
+{% if table %}
+<div class="table-wrap">
+<table class="ledger ov-table">
+  <thead><tr><th>{% translate "Company" %}</th>{% for kind in table.kinds %}<th class="num">{{ kind }}</th>{% endfor %}<th class="num">{% translate "Total" %}</th><th class="num">{% translate "Share" %}</th></tr></thead>
+  <tbody>
+    {% for row in table.rows %}
+    <tr><td>{{ row.name }}{% if row.made_up %} <span class="muted small">({% translate "demo or test" %})</span>{% endif %}</td>
+      {% for cell in row.cells %}<td class="num">{{ cell }}</td>{% endfor %}
+      <td class="num strong">{{ row.total }}</td><td class="num">{{ row.share|stringformat:'.1f' }}%</td></tr>
+    {% endfor %}
+    <tr><td>{% translate "Shared: rate tables, logins, sessions, readings" %}</td>{% for cell in table.shared.cells %}<td class="num">{{ cell }}</td>{% endfor %}<td class="num strong">{{ table.shared.total }}</td><td></td></tr>
+  </tbody>
+  <tfoot>
+    <tr><th>{% translate "PayCore's data" %}</th>{% for kind in table.kinds %}<td></td>{% endfor %}<th class="num">{{ table.app }}</th><td></td></tr>
+    <tr><td>{% translate "Supabase and the database itself" %}</td>{% for kind in table.kinds %}<td></td>{% endfor %}<td class="num">{{ table.system }}</td><td></td></tr>
+    <tr><th>{% translate "Whole database" %}</th>{% for kind in table.kinds %}<td></td>{% endfor %}<th class="num">{{ table.db }}</th><td></td></tr>
+  </tfoot>
+</table>
+</div>
+{% endif %}
+
+<h2 id="kinds">{% translate "What the kinds of data are" %}</h2>
+<ul class="small">
+  <li><strong>{% translate "Uploaded files and logos" %}</strong>: {% translate "attendance sheets, logos and signed settlements kept in the database." %}</li>
+  <li><strong>{% translate "Salary months" %}</strong>: {% translate "each month's salary lines, payments and totals." %}</li>
+  <li><strong>{% translate "Staff records" %}</strong>: {% translate "employees, salary history, opening balances, leave and letters." %}</li>
+  <li><strong>{% translate "Advances and settlements" %}</strong>: {% translate "advances, their monthly recoveries and full and final settlements." %}</li>
+  <li><strong>{% translate "Audit log" %}</strong>: {% translate "every change made in the app, kept for the record." %}</li>
+  <li><strong>{% translate "Settings and rate tables" %}</strong>: {% translate "companies, PF/ESI/tax tables, minimum wages, logins and health readings." %}</li>
+</ul>
+
+<h2 id="health">{% translate "How the database is kept up" %}</h2>
+<ul class="small">
+  <li>{% translate "Every hour a GitHub job asks Supabase whether the database is paused, restores it automatically if it is, and checks the database and this site." %}</li>
+  <li>{% translate "Once a day Vercel opens the health page too, so the database is used every day even if GitHub stops." %}</li>
+  <li>{% translate "The owner gets one email when something stops working and one when it works again, and a report every night at 10 PM on days with changes." %}</li>
+</ul>
+{% endif %}
+{% endblock %}
