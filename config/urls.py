@@ -39,6 +39,7 @@ def admin_login(request):
 
 
 urlpatterns = [
+    path("", include("monitoring.urls")),  # /health/: public, no login
     path("admin/login/", admin_login),
     path("admin/", admin.site.urls),
     path("", include("accounts.urls")),
