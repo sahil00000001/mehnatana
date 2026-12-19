@@ -14,13 +14,14 @@ from django.utils import timezone
 
 from core.models import AuditLog
 
-from . import probes, sentences
+from . import probes, sentences, storage as breakdown
 from .models import HealthCheck
 
 REPORT_HOUR = 22  # 10 PM IST
 MADE_UP_LIN = ("DEMO-LIN-", "TEST-LIN-")
 MAX_TIMELINE = 200
 MB = 1024 * 1024
+TOP_COMPANIES = 5
 
 
 def window(day):
@@ -71,6 +72,11 @@ class Storage:
     app_bytes: int | None = None
     growth: int | None = None
     largest: list = field(default_factory=list)  # [(table, bytes)]
+    kinds: list = field(default_factory=list)      # [(label, bytes)] in the fixed order of storage.KINDS
+    companies: list = field(default_factory=list)  # [(name, bytes)], largest first, at most TOP_COMPANIES
+    other_companies: int = 0                       # the rest of the companies together
+    shared: int | None = None                      # rows that belong to no company
+    system: int | None = None                      # outside PayCore's schema: Supabase and PostgreSQL themselves
 
     @property
     def left(self):
@@ -157,6 +163,15 @@ def _storage(start, end):
         s.largest = probes.largest_tables(5)
     except DatabaseError:
         sizes = None
+    snapshot = breakdown.latest()
+    data = snapshot.data if snapshot else {}
+    if not sizes and data.get("db_bytes") is not None:
+        sizes = {"db_bytes": data["db_bytes"], "app_bytes": data.get("app_bytes")}
+    s.kinds = [(k["label"], k["bytes"]) for k in data.get("kinds", [])]
+    ranked = [(c["name"] + (" (demo or test)" if c.get("made_up") else ""), c["bytes"])
+              for c in data.get("companies", []) if c.get("bytes")]
+    s.companies, s.other_companies = ranked[:TOP_COMPANIES], sum(b for _n, b in ranked[TOP_COMPANIES:])
+    s.shared, s.system = data.get("shared_bytes"), data.get("other_bytes")
     if sizes:
         s.used, s.app_bytes = sizes["db_bytes"], sizes["app_bytes"]
         before = (HealthCheck.objects.filter(checked_at__lt=start, db_bytes__isnull=False)

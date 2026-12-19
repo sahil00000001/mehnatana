@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light"><title>{{ app }} daily report · {{ day_label }}</title></head>
+<body style="margin:0;padding:0;background:#F3F4F6;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F3F4F6;">
+<tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="640" cellpadding="0" cellspacing="0" style="width:100%;max-width:640px;background:#FFFFFF;border:1px solid #E5E7EB;border-radius:10px;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#191919;">
+
+<!-- Header -->
+<tr><td style="background:#111827;border-top:4px solid #8B1E1E;padding:22px 24px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+    <td style="vertical-align:top;">
+      <div style="font-size:20px;font-weight:700;color:#FFFFFF;letter-spacing:.2px;">{{ app }}</div>
+      <div style="font-size:13px;color:#D1D5DB;margin-top:2px;">Daily operations report</div>
+      <div style="font-size:15px;font-weight:600;color:#FFFFFF;margin-top:12px;">{{ day_label }}</div>
+      <div style="font-size:12px;color:#9CA3AF;margin-top:2px;">{{ period }}</div>
+    </td>
+    <td style="vertical-align:top;text-align:right;white-space:nowrap;">
+      {% if healthy %}
+      <span style="display:inline-block;background:#E8F3EA;color:#1E6B2F;font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;">&#10003; All systems healthy</span>
+      {% else %}
+      <span style="display:inline-block;background:#FBE9E9;color:#8B1E1E;font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;">! Needs attention</span>
+      {% endif %}
+    </td>
+  </tr></table>
+</td></tr>
+
+<!-- Summary tiles -->
+<tr><td style="padding:20px 18px 4px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+  {% for tile in tiles %}{% if forloop.counter0|divisibleby:3 %}<tr>{% endif %}
+    <td width="33%" style="padding:6px;vertical-align:top;">
+      <div style="background:#F9FAFB;border:1px solid #E5E7EB;border-radius:8px;padding:12px 14px;">
+        <div style="font-size:11px;font-weight:600;color:#6B7280;text-transform:uppercase;letter-spacing:.06em;">{{ tile.label }}</div>
+        <div style="font-size:22px;font-weight:700;color:#111827;margin-top:4px;">{{ tile.value }}</div>
+        <div style="font-size:12px;color:#6B7280;margin-top:2px;">{{ tile.note }}</div>
+      </div>
+    </td>
+  {% if forloop.counter|divisibleby:3 or forloop.last %}</tr>{% endif %}{% endfor %}
+  </table>
+</td></tr>
+
+<!-- What was done -->
+<tr><td style="padding:18px 24px 0;">
+  <div style="font-size:12px;font-weight:700;color:#6B7280;text-transform:uppercase;letter-spacing:.08em;border-bottom:1px solid #E5E7EB;padding-bottom:8px;">What was done</div>
+  {% for section in sections %}
+  <div style="font-size:15px;font-weight:700;color:#111827;margin:14px 0 6px;">{{ section.company }}</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+    {% for line in section.lines %}
+    <tr><td width="16" style="vertical-align:top;color:#257de0;font-size:14px;line-height:22px;">&#9679;</td>
+        <td style="font-size:14px;line-height:22px;color:#191919;padding-bottom:2px;">{{ line }}</td></tr>
+    {% endfor %}
+  </table>
+  {% empty %}
+  <p style="font-size:14px;color:#6B7280;margin:14px 0 0;">No changes were made in this period.</p>
+  {% endfor %}
+</td></tr>
+
+<!-- Activity -->
+<tr><td style="padding:24px 24px 0;">
+  <div style="font-size:12px;font-weight:700;color:#6B7280;text-transform:uppercase;letter-spacing:.08em;border-bottom:1px solid #E5E7EB;padding-bottom:8px;">Activity through the day</div>
+  <div style="font-size:13px;color:#6B7280;margin:8px 0 6px;">Changes made in each hour, India time.</div>
+  <img src="cid:activity" width="592" alt="Bar chart of changes made in each hour from 10 PM to 10 PM India time" style="display:block;width:100%;max-width:592px;height:auto;border:0;">
+</td></tr>
+
+<!-- Server health -->
+<tr><td style="padding:24px 24px 0;">
+  <div style="font-size:12px;font-weight:700;color:#6B7280;text-transform:uppercase;letter-spacing:.08em;border-bottom:1px solid #E5E7EB;padding-bottom:8px;">Server health</div>
+  <div style="font-size:13px;color:#6B7280;margin:8px 0 6px;">How fast the database answered the live app at each hourly check. {{ health_note }}</div>
+  <img src="cid:health" width="592" alt="Line chart of database response time at each hourly check; failed checks marked in red" style="display:block;width:100%;max-width:592px;height:auto;border:0;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:10px;border:1px solid #E5E7EB;border-radius:8px;">
+    <tr>
+      {% for label, value in health_stats %}
+      <td style="padding:10px 8px;text-align:center;{% if not forloop.last %}border-right:1px solid #E5E7EB;{% endif %}">
+        <div style="font-size:11px;color:#6B7280;text-transform:uppercase;letter-spacing:.05em;">{{ label }}</div>
+        <div style="font-size:15px;font-weight:700;color:#111827;margin-top:2px;">{{ value }}</div>
+      </td>
+      {% endfor %}
+    </tr>
+  </table>
+</td></tr>
+
+<!-- Storage -->
+<tr><td style="padding:24px 24px 0;">
+  <div style="font-size:12px;font-weight:700;color:#6B7280;text-transform:uppercase;letter-spacing:.08em;border-bottom:1px solid #E5E7EB;padding-bottom:8px;">Database storage</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:12px;"><tr>
+    <td style="font-size:24px;font-weight:700;color:#111827;">{{ storage.used }} <span style="font-size:14px;font-weight:400;color:#6B7280;">used of {{ storage.limit }}{% if storage.pct %} · {{ storage.pct }}%{% endif %}</span></td>
+    <td style="text-align:right;font-size:14px;color:#111827;white-space:nowrap;"><b>{{ storage.left }}</b> <span style="color:#6B7280;">left</span></td>
+  </tr></table>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:8px;border-radius:6px;overflow:hidden;"><tr>
+    {% if storage.bar %}<td width="{{ storage.bar }}%" style="background:{{ storage.colour }};height:12px;font-size:0;line-height:0;">&nbsp;</td>{% endif %}
+    <td style="background:#E5E7EB;height:12px;font-size:0;line-height:0;">&nbsp;</td>
+  </tr></table>
+  <div style="font-size:13px;color:#6B7280;margin-top:6px;">{{ storage.level_words }}{% if storage.growth %} · {{ storage.growth }} since yesterday{% endif %} · PayCore's own data {{ storage.app }}{% if storage.system != "—" %} · Supabase and system {{ storage.system }}{% endif %}</div>
+
+  {% if storage.kinds %}
+  <div style="font-size:14px;font-weight:700;color:#111827;margin:18px 0 8px;">Where PayCore's space goes</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-radius:6px;overflow:hidden;"><tr>
+    {% for kind in storage.kinds %}{% if kind.pct %}<td width="{{ kind.pct }}%" style="background:{{ kind.colour }};height:14px;font-size:0;line-height:0;{% if not forloop.last %}border-right:2px solid #FFFFFF;{% endif %}">&nbsp;</td>{% endif %}{% endfor %}
+  </tr></table>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:8px;">
+    {% for kind in storage.kinds %}
+    <tr>
+      <td width="18" style="padding:3px 0;"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:{{ kind.colour }};"></span></td>
+      <td style="font-size:13px;color:#191919;padding:3px 0;">{{ kind.label }}</td>
+      <td style="font-size:13px;color:#191919;text-align:right;padding:3px 0;white-space:nowrap;"><b>{{ kind.size }}</b> <span style="color:#6B7280;">· {{ kind.pct }}%</span></td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+
+  {% if storage.companies %}
+  <div style="font-size:14px;font-weight:700;color:#111827;margin:18px 0 8px;">By company <span style="font-weight:400;color:#6B7280;font-size:12px;">(estimated)</span></div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+    {% for company in storage.companies %}
+    <tr>
+      <td width="42%" style="font-size:13px;color:#191919;padding:4px 8px 4px 0;">{{ company.name }}</td>
+      <td width="40%" style="padding:4px 0;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+          <td width="{{ company.bar }}%" style="background:#257de0;height:10px;border-radius:0 3px 3px 0;font-size:0;line-height:0;">&nbsp;</td><td style="font-size:0;line-height:0;">&nbsp;</td>
+        </tr></table>
+      </td>
+      <td width="18%" style="font-size:13px;font-weight:700;color:#111827;text-align:right;padding:4px 0;white-space:nowrap;">{{ company.size }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+</td></tr>
+
+<!-- Timeline -->
+{% if timeline %}
+<tr><td style="padding:24px 24px 0;">
+  <div style="font-size:12px;font-weight:700;color:#6B7280;text-transform:uppercase;letter-spacing:.08em;border-bottom:1px solid #E5E7EB;padding-bottom:8px;">Full timeline</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:8px;font-size:12px;">
+    <tr style="color:#6B7280;text-transform:uppercase;letter-spacing:.05em;font-size:10px;">
+      <td style="padding:6px 8px 6px 0;">Time</td><td style="padding:6px 8px;">Company</td><td style="padding:6px 8px;">By</td><td style="padding:6px 0 6px 8px;">What</td>
+    </tr>
+    {% for row in timeline %}
+    <tr style="background:{% cycle '#F9FAFB' '#FFFFFF' %};">
+      <td style="padding:6px 8px 6px 6px;color:#6B7280;white-space:nowrap;vertical-align:top;">{{ row.time }}</td>
+      <td style="padding:6px 8px;color:#191919;vertical-align:top;">{{ row.company }}</td>
+      <td style="padding:6px 8px;color:#6B7280;vertical-align:top;white-space:nowrap;">{{ row.user }}</td>
+      <td style="padding:6px 6px 6px 8px;color:#191919;vertical-align:top;">{{ row.what }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% if more %}<div style="font-size:12px;color:#6B7280;margin-top:6px;">And {{ more }} more changes, listed in the app under Rates and tax tables → Audit log.</div>{% endif %}
+</td></tr>
+{% endif %}
+
+<!-- Developer -->
+<tr><td style="padding:28px 24px 0;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F9FAFB;border:1px solid #E5E7EB;border-radius:8px;"><tr><td style="padding:14px 16px;">
+    <div style="font-size:14px;font-weight:700;color:#111827;">Developed by {{ developer.name }}</div>
+    <div style="font-size:13px;color:#4B5563;margin-top:4px;">Want software like this for your business? Get in touch:
+      <a href="mailto:{{ developer.email }}" style="color:#257de0;text-decoration:none;font-weight:600;">{{ developer.email }}</a>{% if developer.phone %} · <a href="tel:{{ developer.phone|cut:' ' }}" style="color:#257de0;text-decoration:none;font-weight:600;">{{ developer.phone }}</a>{% endif %}</div>
+  </td></tr></table>
+</td></tr>
+
+<!-- Footer -->
+<tr><td style="padding:16px 24px 22px;font-size:11px;line-height:17px;color:#9CA3AF;">
+  Sent automatically by {{ app }} on {{ sent_at }}. Changes to demo and test companies are not included.
+  Open the app: <a href="{{ site_url }}" style="color:#6B7280;">{{ site_url }}</a>
+</td></tr>
+
+</table>
+</td></tr></table>
+</body></html>

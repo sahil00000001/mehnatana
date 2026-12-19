@@ -1,0 +1,31 @@
+{% autoescape off %}{{ app }} · Daily operations report
+{{ day_label }} ({{ period }})
+{% if healthy %}All systems healthy{% else %}NEEDS ATTENTION{% endif %}
+
+SUMMARY
+{% for tile in tiles %}- {{ tile.label }}: {{ tile.value }} ({{ tile.note }})
+{% endfor %}
+WHAT WAS DONE
+{% for section in sections %}
+{{ section.company }}
+{% for line in section.lines %}  - {{ line }}
+{% endfor %}{% empty %}No changes were made in this period.
+{% endfor %}
+SERVER HEALTH
+{{ health_note }}
+{% for label, value in health_stats %}- {{ label }}: {{ value }}
+{% endfor %}
+DATABASE STORAGE
+{{ storage.used }} used of {{ storage.limit }}{% if storage.pct %} ({{ storage.pct }}%){% endif %}, {{ storage.left }} left. {{ storage.level_words }}.
+{% for kind in storage.kinds %}- {{ kind.label }}: {{ kind.size }} ({{ kind.pct }}%)
+{% endfor %}{% if storage.companies %}By company (estimated):
+{% for company in storage.companies %}- {{ company.name }}: {{ company.size }}
+{% endfor %}{% endif %}{% if timeline %}
+FULL TIMELINE
+{% for row in timeline %}{{ row.time }}  {{ row.company }}  {{ row.user }}  {{ row.what }}
+{% endfor %}{% if more %}And {{ more }} more changes.
+{% endif %}{% endif %}
+--
+Developed by {{ developer.name }}. Want software like this for your business? Get in touch: {{ developer.email }}{% if developer.phone %} · {{ developer.phone }}{% endif %}
+Sent automatically by {{ app }} on {{ sent_at }}. {{ site_url }}
+{% endautoescape %}
