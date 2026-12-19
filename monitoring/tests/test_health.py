@@ -41,7 +41,7 @@ class HealthPageTest(TestCase):
 
     def test_database_down_answers_503(self):
         with mock.patch("monitoring.probes.ping", side_effect=OperationalError("tenant/user not found")), \
-                self.assertLogs("monitoring.views", "ERROR"):
+                self.assertLogs("monitoring.views", "ERROR"), self.assertLogs("django.request", "ERROR"):
             response = self.client.get(self.url)
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.json(), {"status": "down"})
@@ -53,4 +53,5 @@ class HealthPageTest(TestCase):
         self.assertEqual(response.status_code, 200)
 
     def test_post_is_refused(self):
-        self.assertEqual(self.client.post(self.url).status_code, 405)
+        with self.assertLogs("django.request", "WARNING"):
+            self.assertEqual(self.client.post(self.url).status_code, 405)

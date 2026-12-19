@@ -39,14 +39,14 @@ class RetryConnectTest(SimpleTestCase):
         connection = object()
         with mock.patch.object(pg_base.DatabaseWrapper, "get_new_connection",
                                side_effect=[psycopg.OperationalError("blip"), connection]) as parent, \
-                mock.patch.object(retry_base, "RETRY_DELAY", 0):
+                mock.patch.object(retry_base, "RETRY_DELAY", 0), self.assertLogs("core.db_backend.base", "WARNING"):
             self.assertIs(self.wrapper().get_new_connection({}), connection)
         self.assertEqual(parent.call_count, 2)
 
     def test_two_failures_give_up(self):
         with mock.patch.object(pg_base.DatabaseWrapper, "get_new_connection",
                                side_effect=psycopg.OperationalError("paused")) as parent, \
-                mock.patch.object(retry_base, "RETRY_DELAY", 0):
+                mock.patch.object(retry_base, "RETRY_DELAY", 0), self.assertLogs("core.db_backend.base", "WARNING"):
             with self.assertRaises(psycopg.OperationalError):
                 self.wrapper().get_new_connection({})
         self.assertEqual(parent.call_count, 2)
