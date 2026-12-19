@@ -24,7 +24,7 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - run: pip install -r requirements.txt
+      - run: pip install -r requirements.txt -r requirements-report.txt
       - name: Run all tests (local SQLite, never the live database)
         env:
           DEBUG: "True"

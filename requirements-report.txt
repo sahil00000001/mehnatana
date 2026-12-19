@@ -1,0 +1,2 @@
+# Only for the GitHub job "Daily report" and the tests: never installed on Vercel.
+matplotlib>=3.9
