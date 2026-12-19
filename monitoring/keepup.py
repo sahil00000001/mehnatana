@@ -28,8 +28,10 @@ HYSTERESIS = 2  # percentage points below a level before it can be warned about 
 
 
 def site_check(url, timeout=20):
-    """(site answered, milliseconds). Answered = Django's JSON came back: 200 ok, or 503 when only the database
-    is down (that is a database problem, reported once as such, not as a site problem)."""
+    """(site answered, milliseconds, database ms as measured by the live app). Answered = Django's JSON came back:
+    200 ok, or 503 when only the database is down (a database problem, reported once as such, not as a site
+    problem). The app's own database time is the real database speed: it runs next to the database, while this
+    job runs in the United States."""
     request = urllib.request.Request(url, headers={"User-Agent": "paycore-keep-up/1"})
     started = perf_counter()
     try:
@@ -37,15 +39,18 @@ def site_check(url, timeout=20):
             body = response.read(2000)
     except urllib.error.HTTPError as error:
         if error.code != 503:
-            return False, None
+            return False, None, None
         body = error.read(2000)
     except (urllib.error.URLError, OSError):
-        return False, None
+        return False, None, None
     try:
-        answered = "status" in json.loads(body)
+        answer = json.loads(body)
     except ValueError:
-        answered = False
-    return answered, round((perf_counter() - started) * 1000) if answered else None
+        return False, None, None
+    if not isinstance(answer, dict) or "status" not in answer:
+        return False, None, None
+    app_db_ms = answer.get("db_ms") if isinstance(answer.get("db_ms"), int) else None
+    return True, round((perf_counter() - started) * 1000), app_db_ms
 
 
 def _level(db_bytes):
@@ -117,8 +122,10 @@ def run(state_path, now=None):
     summary["db_up"] = db_up
 
     # 3. Site.
-    site_up, app_ms = site_check(settings.SITE_URL + "/health/")
+    site_up, app_ms, app_db_ms = site_check(settings.SITE_URL + "/health/")
     summary["site_up"] = site_up
+    if db_up and app_db_ms is not None:
+        db_ms = app_db_ms
 
     # 4. Reading: saved now, or kept until the database answers again.
     reading = {"checked_at": now.isoformat(), "ok": db_up, "site_ok": site_up, "db_ms": db_ms, "app_ms": app_ms,

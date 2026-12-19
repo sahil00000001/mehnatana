@@ -30,7 +30,7 @@ class KeepUpTest(TestCase):
             mock.patch("monitoring.supabase.project_status", return_value="ACTIVE_HEALTHY"),
             mock.patch("monitoring.supabase.restore"),
             mock.patch("monitoring.supabase.wait_until_healthy", return_value="ACTIVE_HEALTHY"),
-            mock.patch("monitoring.keepup.site_check", return_value=(True, 180)),
+            mock.patch("monitoring.keepup.site_check", return_value=(True, 180, 9)),
             mock.patch("monitoring.probes.sizes", return_value={"db_bytes": 60 * MB, "app_bytes": 40 * MB,
                                                                 "connections": 7}),
         ]
@@ -49,6 +49,16 @@ class KeepUpTest(TestCase):
                          ("github", True, True, 180, 7))
         self.assertEqual(reading.db_bytes, 60 * MB)
         self.assertEqual(mail.outbox, [])
+
+    def test_database_time_is_the_one_the_live_app_measures_next_to_the_database(self):
+        self.run_at()
+        self.assertEqual(HealthCheck.objects.get().db_ms, 9)
+
+    def test_database_time_falls_back_to_the_job_s_own_ping_when_the_site_is_down(self):
+        self.site.return_value = (False, None, None)
+        with mock.patch("monitoring.probes.ping", return_value=140):
+            self.run_at()
+        self.assertEqual(HealthCheck.objects.get().db_ms, 140)
 
     def test_paused_project_is_restored_and_the_owner_told(self):
         self.status.return_value = "INACTIVE"
@@ -104,11 +114,11 @@ class KeepUpTest(TestCase):
 
     def test_site_down_is_reported_once(self):
         self.run_at(T0 - timedelta(hours=1))
-        self.site.return_value = (False, None)
+        self.site.return_value = (False, None, None)
         self.run_at()
         self.run_at(T0 + timedelta(hours=1))
         self.assertEqual(subjects(), ["[PayCore] Site is not answering"])
-        self.site.return_value = (True, 200)
+        self.site.return_value = (True, 200, 8)
         self.run_at(T0 + timedelta(hours=2))
         self.assertEqual(subjects()[-1], "[PayCore] Site is answering again")
 
