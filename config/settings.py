@@ -145,7 +145,8 @@ _pg = _postgres_settings()
 if _pg:
     DATABASES = {
         "default": {
-            "ENGINE": "django.db.backends.postgresql",
+            # Django's PostgreSQL engine plus one retry on connect (core/db_backend/base.py).
+            "ENGINE": "core.db_backend",
             "NAME": _pg["NAME"],
             "USER": _pg["USER"],
             "PASSWORD": _pg["PASSWORD"],

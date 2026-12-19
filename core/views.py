@@ -1,9 +1,13 @@
 import mimetypes
+import sys
 
 from django.contrib.auth.decorators import login_required
-from django.http import FileResponse, Http404
+from django.db import InterfaceError, OperationalError
+from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import render
+from django.template.loader import render_to_string
 from django.utils.translation import gettext as _
+from django.views import defaults
 
 from .tenancy import company_get, company_required, page
 
@@ -29,6 +33,15 @@ def csrf_failure(request, reason=""):
 
 def forbidden(request, exception=None):
     return render(request, "403.html", {"title": _("Not allowed")}, status=403)
+
+
+def server_error(request):
+    """The database could not be reached: a calm 503 page that needs no database. Anything else: the 500 page."""
+    if isinstance(sys.exc_info()[1], (OperationalError, InterfaceError)):
+        response = HttpResponse(render_to_string("503.html"), status=503)
+        response["Retry-After"] = "60"
+        return response
+    return defaults.server_error(request)
 
 
 @company_required

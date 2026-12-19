@@ -57,3 +57,4 @@ urlpatterns = [
 
 handler404 = "core.views.not_found"
 handler403 = "core.views.forbidden"
+handler500 = "core.views.server_error"
