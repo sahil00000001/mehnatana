@@ -322,6 +322,33 @@ Asked for by the owner for every company and every employee.
 - **Migrations** run in GitHub Actions after the tests pass, never on Vercel itself. Database credentials live only in GitHub secrets and Vercel environment variables, never in the repository.
 - **The one login** is created once from secrets (`ensure_admin`) and is never changed by later deployments.
 
+## Keeping the database up, and the daily report (19-12-2026)
+
+- **Why.** On 26-11-2026 every page failed with "tenant/user postgres.… not found": Supabase's free plan had paused
+  the project after 7 days without use. The owner asked that the database never go down. They also asked that no
+  copies of the data be made outside Supabase.
+- **Layers, not one job.** An hourly GitHub job, a daily Vercel Cron call to `/health/`, and a one-time retry on
+  every new connection (`core/db_backend`). Any one of them is enough to keep the project from pausing.
+- **Automatic restore.** The hourly job asks the Supabase Management API for the project's status and calls
+  `/restore` when it is `INACTIVE`, then waits up to 15 minutes for `ACTIVE_HEALTHY`. The access token lives only in
+  GitHub secrets.
+- **Quiet runs.** The hourly run stays green during an outage, so GitHub does not email every hour. The owner gets
+  one email when a problem starts and one when it ends. The last state is kept between runs in the Actions cache.
+- **Readings during an outage** are queued in that state and saved once the database answers again, so the
+  report's health chart has no gaps.
+- **Database speed is measured by the app** (`/health/` reports `db_ms`), not from GitHub's runners in the US,
+  whose times are mostly the trip to Tokyo.
+- **Storage warnings** at 80% and 90% of the 500 MB limit, sent again only after the figure has dropped 2 points
+  below the line and crossed it again.
+- **The report** counts only changes recorded in the Audit log. Logins and page views are not changes. Demo and
+  test companies are left out. The report describes what changed with codes, names, months and amounts. It never
+  includes PAN, Aadhaar, bank, UAN, ESI, mobile or password values. Charts are PNG images inside the email
+  (matplotlib, installed only for the report job), because email apps do not run scripts or SVG.
+- **Storage per company** is an estimate. Each table's size is shared out by each company's share of the row
+  bytes (`pg_column_size`). Uploaded files are counted exactly from `mtn_stored_file`. The pages read a
+  snapshot the hourly job saves, so Home never runs size queries.
+- **Developer credit** in the footer and the report, at the owner's request.
+
 ## Security and deployment
 
 - Two `check --deploy` warnings are silenced on purpose. Caddy already redirects HTTP to HTTPS (W008), and HSTS preload is the domain owner's choice (W021).

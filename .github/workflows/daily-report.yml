@@ -1,0 +1,74 @@
+# Every night at 10 PM India time: email the day's report (22:00 yesterday to 22:00 today) to the owner and the
+# client, but only on days when someone changed something (logins and page views do not count).
+# Run it by hand from the Actions tab to send a test: pick "yes" for "Send even if nothing changed" and
+# "Only to the owner".
+# Secrets: DATABASE_URL, SMTP_USER, SMTP_PASSWORD, REPORT_EMAIL_TO, ALERT_EMAIL_TO (README_RUN.md).
+name: Daily report
+
+on:
+  schedule:
+    - cron: "30 16 * * *"   # 16:30 UTC = 22:00 IST
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "Day to report, YYYY-MM-DD (empty = today)"
+        required: false
+        default: ""
+      send_even_if_quiet:
+        description: "Send even if nothing changed"
+        type: choice
+        options: ["no", "yes"]
+        default: "no"
+      only_to_owner:
+        description: "Only to the owner (for a test)"
+        type: choice
+        options: ["no", "yes"]
+        default: "no"
+
+concurrency:
+  group: daily-report
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt -r requirements-report.txt
+      - name: Build and send the report
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          POSTGRES_SCHEMA: mehnatana
+          DEBUG: "False"
+          SECRET_KEY: report-only-not-used-for-requests
+          FILE_STORAGE: database
+          EMAIL_HOST: smtp.gmail.com
+          EMAIL_PORT: "465"
+          EMAIL_USE_SSL: "True"
+          EMAIL_HOST_USER: ${{ secrets.SMTP_USER }}
+          EMAIL_HOST_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          REPORT_EMAIL_TO: ${{ secrets.REPORT_EMAIL_TO }}
+          ALERT_EMAIL_TO: ${{ secrets.ALERT_EMAIL_TO }}
+          REPORT_DATE: ${{ inputs.date }}
+          SEND_EVEN_IF_QUIET: ${{ inputs.send_even_if_quiet }}
+          ONLY_TO_OWNER: ${{ inputs.only_to_owner }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then echo "::error::DATABASE_URL secret is not set."; exit 1; fi
+          args=()
+          if [ -n "$REPORT_DATE" ]; then
+            if ! [[ "$REPORT_DATE" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then
+              echo "::error::Write the date as YYYY-MM-DD, for example 2026-12-18."; exit 1
+            fi
+            args+=(--date "$REPORT_DATE")
+          fi
+          if [ "$SEND_EVEN_IF_QUIET" = "yes" ]; then args+=(--send-even-if-quiet); fi
+          if [ "$ONLY_TO_OWNER" = "yes" ]; then args+=(--only-to-owner); fi
+          python manage.py daily_report "${args[@]}"

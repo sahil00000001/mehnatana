@@ -136,7 +136,8 @@ next to the Supabase database in `ap-northeast-1`). If the database ever moves t
 - **Database:** every push to `main` also runs the GitHub Actions job *Tests and database*
   (`.github/workflows/database.yml`): all tests on SQLite, then `migrate` on Supabase and, once, the
   one login (`ensure_admin`). It can also be started by hand: GitHub → Actions → Run workflow.
-- **GitHub secrets:** `DATABASE_URL`, `DJANGO_SUPERUSER_USERNAME`, `DJANGO_SUPERUSER_PASSWORD`.
+- **GitHub secrets:** `DATABASE_URL`, `DJANGO_SUPERUSER_USERNAME`, `DJANGO_SUPERUSER_PASSWORD`, and for the
+  monitoring jobs `SUPABASE_ACCESS_TOKEN`, `SMTP_USER`, `SMTP_PASSWORD`, `REPORT_EMAIL_TO`, `ALERT_EMAIL_TO` (section 7).
 - **Vercel environment variables (Production):** `DEBUG=False`, `SECRET_KEY`, `ALLOWED_HOSTS=.vercel.app`,
   `DATABASE_URL` (Supabase Session pooler), `POSTGRES_SCHEMA=mehnatana`, `CONN_MAX_AGE=0`,
   `FILE_STORAGE=database`, `WHITENOISE_USE_FINDERS=True`, `MAX_UPLOAD_MB=4`, `SUPPORT_PHONE`, `TIME_ZONE`.
@@ -223,7 +224,57 @@ docker compose run --rm --no-deps -v /var/backups/mehnatana:/backup --entrypoint
 
 Then start the app again with `docker compose start web`.
 
-## 7. Before going live
+## 7. Keeping the database up, and the daily report
+
+Supabase's free plan pauses a project after 7 days without use. Paused, every page fails. Three things stop
+that from happening, and a fourth undoes it if it happens anyway. Nothing here copies data out of Supabase.
+
+| What | When | What it does |
+|---|---|---|
+| GitHub job *Keep the database up* (`keep-up.yml`) | every hour, at :17 | Asks Supabase whether the project is paused and restores it if it is. Runs a query, checks `https://mypaycore.vercel.app/health/`, saves a health reading and measures storage. Emails the owner when something changes. |
+| Vercel Cron | every day, 03:00 UTC | Opens `/health/`, so the database is used daily even if GitHub stops. |
+| The app itself | on every connection | Retries a failed connection once after half a second. If the database still does not answer, the page says so (status 503); nothing saved is lost. |
+| GitHub job *Daily report* (`daily-report.yml`) | every night, 22:00 IST | Emails the day's report (22:00 yesterday to 22:00 today) to the owner and the client, only if someone changed something. Logins and page views do not count. Demo and test companies (`DEMO-LIN-`, `TEST-LIN-`) are left out. |
+
+GitHub switches off scheduled jobs in public repositories after 60 days without a commit; the hourly job switches
+both jobs back on every time it runs.
+
+**GitHub secrets** (Settings → Secrets and variables → Actions):
+
+- `DATABASE_URL`: already there.
+- `SUPABASE_ACCESS_TOKEN`: Supabase → Account → Access Tokens. It lets the hourly job restore a paused
+  project. If it expires, the owner gets an email "Supabase token no longer works". Make a new token and
+  replace the secret.
+- `SMTP_USER`, `SMTP_PASSWORD`: the Gmail address and its 16-letter app password (Google Account → Security
+  → App passwords). If the Gmail password changes, make a new app password.
+- `REPORT_EMAIL_TO`: who gets the daily report, comma-separated (owner and client).
+- `ALERT_EMAIL_TO`: who gets alerts (owner only).
+
+**Send a test report:** GitHub → Actions → *Daily report* → Run workflow. Set "Send even if nothing changed" to
+`yes` and "Only to the owner" to `yes`. Leave the date empty for today, or give `YYYY-MM-DD`.
+On your computer, `python manage.py daily_report --save-html report.html` writes the email to a file and sends
+nothing.
+
+**Alerts and what to do.** Each problem sends one email when it starts and one when it ends, never one every hour.
+
+| Email | Meaning | What to do |
+|---|---|---|
+| Database was paused — restored automatically | Supabase paused it; the job restored it. | Nothing. |
+| Database is paused — automatic restore failed | The restore did not finish. | Supabase dashboard → the project → *Restore project*. |
+| Database is not answering / Site is not answering | Checks failed this hour. | Look at status.supabase.com and the Vercel dashboard. If both are fine, check `DATABASE_URL`. |
+| Supabase token no longer works | The token expired or was deleted. | Make a new token and update the secret. |
+| Database storage passed 80% / 90% | The free plan allows 500 MB; at the limit the database becomes read-only. | See where the space goes on the *System health and storage* page; upgrade the plan or clear old data. |
+
+**In the app.** Home starts with a *System overview*: storage left, storage by company, storage by kind of data,
+and the last 24 hourly checks. *Full details* opens `/system/` with the 30-day storage line and every company's
+size by kind. These pages read what the hourly job saved; they do not measure the database themselves.
+The storage figures per company are estimates (each table's size is shared out by the company's share of its rows).
+Uploaded files are counted exactly.
+
+The footer names the developer. Change it with `DEVELOPER_NAME`, `DEVELOPER_EMAIL` and `DEVELOPER_PHONE`
+(Vercel environment variables).
+
+## 8. Before going live
 
 - Have a Chartered Accountant check README §8 and §9 against your customers' states (see README §21).
 - Compare the ESI upload file's columns with the current template on the ESIC portal.
