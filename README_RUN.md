@@ -137,7 +137,7 @@ next to the Supabase database in `ap-northeast-1`). If the database ever moves t
   (`.github/workflows/database.yml`): all tests on SQLite, then `migrate` on Supabase and, once, the
   one login (`ensure_admin`). It can also be started by hand: GitHub → Actions → Run workflow.
 - **GitHub secrets:** `DATABASE_URL`, `DJANGO_SUPERUSER_USERNAME`, `DJANGO_SUPERUSER_PASSWORD`, and for the
-  monitoring jobs `SUPABASE_ACCESS_TOKEN`, `SMTP_USER`, `SMTP_PASSWORD`, `REPORT_EMAIL_TO`, `ALERT_EMAIL_TO` (section 7).
+  monitoring jobs `SUPABASE_ACCESS_TOKEN`, `SMTP_USER`, `SMTP_PASSWORD`, `REPORT_EMAIL_TO`, `REPORT_EMAIL_CC`, `ALERT_EMAIL_TO` (section 7).
 - **Vercel environment variables (Production):** `DEBUG=False`, `SECRET_KEY`, `ALLOWED_HOSTS=.vercel.app`,
   `DATABASE_URL` (Supabase Session pooler), `POSTGRES_SCHEMA=mehnatana`, `CONN_MAX_AGE=0`,
   `FILE_STORAGE=database`, `WHITENOISE_USE_FINDERS=True`, `MAX_UPLOAD_MB=4`, `SUPPORT_PHONE`, `TIME_ZONE`.
@@ -234,7 +234,7 @@ that from happening, and a fourth undoes it if it happens anyway. Nothing here c
 | GitHub job *Keep the database up* (`keep-up.yml`) | every hour, at :17 | Asks Supabase whether the project is paused and restores it if it is. Runs a query, checks `https://mypaycore.vercel.app/health/`, saves a health reading and measures storage. Emails the owner when something changes. |
 | Vercel Cron | every day, 03:00 UTC | Opens `/health/`, so the database is used daily even if GitHub stops. |
 | The app itself | on every connection | Retries a failed connection once after half a second. If the database still does not answer, the page says so (status 503); nothing saved is lost. |
-| GitHub job *Daily report* (`daily-report.yml`) | every night, 22:00 IST | Emails the day's report (22:00 yesterday to 22:00 today) to the owner and the client, only if someone changed something. Logins and page views do not count. Demo and test companies (`DEMO-LIN-`, `TEST-LIN-`) are left out. |
+| GitHub job *Daily report* (`daily-report.yml`) | every night, 23:00 IST (17:30 UTC) | Emails the day's report (23:00 yesterday to 23:00 today) to the owner and the client, copied to `REPORT_EMAIL_CC`, only if someone changed something. Logins and page views do not count. Demo and test companies (`DEMO-LIN-`, `TEST-LIN-`) are left out. |
 
 GitHub switches off scheduled jobs in public repositories after 60 days without a commit; the hourly job switches
 both jobs back on every time it runs.
@@ -248,7 +248,17 @@ both jobs back on every time it runs.
 - `SMTP_USER`, `SMTP_PASSWORD`: the Gmail address and its 16-letter app password (Google Account → Security
   → App passwords). If the Gmail password changes, make a new app password.
 - `REPORT_EMAIL_TO`: who gets the daily report, comma-separated (owner and client).
+- `REPORT_EMAIL_CC`: who is copied on the daily report, comma-separated. Kept as a secret because the repository
+  is public. The test send ("Only to the owner") copies no one.
 - `ALERT_EMAIL_TO`: who gets alerts (owner only).
+
+**Daily report on time.** GitHub starts scheduled jobs when it has room, not at the minute written: on
+19-12-2026 the 22:00 IST job started at 01:26 IST, and the hourly job ran only every four hours or so. A late
+start still reports the right day (until 11 AM the next morning). For the email at 11 PM sharp, start the job
+from outside at 23:00 IST, for example with a free cron service (cron-job.org), which calls GitHub's
+"run workflow" API: `POST https://api.github.com/repos/<owner>/<repo>/actions/workflows/daily-report.yml/dispatches`
+with the body `{"ref":"main"}` and a fine-grained GitHub token that can only run this repository's Actions. Then
+remove the `schedule:` lines from `daily-report.yml`, so the report is not sent twice.
 
 **Send a test report:** GitHub → Actions → *Daily report* → Run workflow. Set "Send even if nothing changed" to
 `yes` and "Only to the owner" to `yes`. Leave the date empty for today, or give `YYYY-MM-DD`.

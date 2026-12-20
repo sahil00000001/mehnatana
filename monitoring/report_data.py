@@ -1,4 +1,4 @@
-"""Everything the daily report shows, for the 24 hours from 10 PM IST the day before to 10 PM IST on the day.
+"""Everything the daily report shows, for the 24 hours from 11 PM IST the day before to 11 PM IST on the day.
 
 "Real work" is any audit log entry except a login, on a real company (demo and test companies, marked by a
 LIN starting DEMO-LIN- or TEST-LIN-, are left out) or on no company (rate tables, minimum wages, password).
@@ -17,7 +17,8 @@ from core.models import AuditLog
 from . import probes, sentences, storage as breakdown
 from .models import HealthCheck
 
-REPORT_HOUR = 22  # 10 PM IST
+REPORT_HOUR = 23  # 11 PM IST (the owner moved it from 10 PM on 20-12-2026)
+LATE_START_HOURS = 12  # GitHub may start the job hours late; up to 11 AM it still reports the day before
 MADE_UP_LIN = ("DEMO-LIN-", "TEST-LIN-")
 MAX_TIMELINE = 200
 MB = 1024 * 1024
@@ -25,16 +26,17 @@ TOP_COMPANIES = 5
 
 
 def window(day):
-    """(start, end): 22:00 IST the day before → 22:00 IST on `day`, as aware datetimes."""
+    """(start, end): 23:00 IST the day before → 23:00 IST on `day`, as aware datetimes."""
     tz = timezone.get_current_timezone()
     end = timezone.make_aware(datetime.combine(day, time(REPORT_HOUR)), tz)
     return end - timedelta(days=1), end
 
 
 def default_day(now=None):
-    """The day the 22:00 IST job reports on, even if GitHub starts it a few hours late (after midnight)."""
+    """The day the 23:00 IST job reports on, even if GitHub starts it hours late (it once started the 22:00 job at
+    01:26). Before 11 AM: the day before; from 11 AM (a test run by hand): today."""
     now = now or timezone.now()
-    return timezone.localtime(now - timedelta(hours=3)).date()
+    return timezone.localtime(now - timedelta(hours=LATE_START_HOURS)).date()
 
 
 @dataclass

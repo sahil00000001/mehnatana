@@ -119,14 +119,14 @@ def charts(report):
     }
 
 
-def compose(report, to, images=None):
+def compose(report, to, images=None, cc=None):
     images = images if images is not None else charts(report)
     data = context(report)
     text = render_to_string("monitoring/daily_report.txt", data)
     html = render_to_string("monitoring/daily_report.html", data)
     sender = formataddr((f"{settings.REPORT_FROM_NAME} Reports",
                          getattr(settings, "EMAIL_HOST_USER", "") or settings.DEFAULT_FROM_EMAIL))
-    message = EmailMultiAlternatives(subject(report), text, sender, to)
+    message = EmailMultiAlternatives(subject(report), text, sender, to, cc=list(cc or []))
     message.attach_alternative(html, "text/html")
     message.mixed_subtype = "related"  # the pictures belong to the HTML, they are not attachments to download
     for name, png in images.items():

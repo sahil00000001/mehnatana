@@ -7,8 +7,8 @@ from monitoring import report_data, report_email
 
 
 class Command(BaseCommand):
-    help = ("Email the daily report for the 24 hours up to 10 PM IST (to REPORT_EMAIL_TO), only if real work was "
-            "done. Run every day at 10 PM IST by the GitHub job \"Daily report\".")
+    help = ("Email the daily report for the 24 hours up to 11 PM IST (to REPORT_EMAIL_TO, copied to REPORT_EMAIL_CC), "
+            "only if real work was done. Run every day at 11 PM IST by the GitHub job \"Daily report\".")
 
     def add_arguments(self, parser):
         parser.add_argument("--date", help="Report day as YYYY-MM-DD (default: today, India time).")
@@ -35,7 +35,9 @@ class Command(BaseCommand):
         if not to:
             raise CommandError("No one to send to: set the GitHub secret "
                                + ("ALERT_EMAIL_TO." if options["only_to_owner"] else "REPORT_EMAIL_TO."))
-        message = report_email.compose(report, to)
+        cc = [] if options["only_to_owner"] else settings.REPORT_EMAIL_CC  # a test is not copied to anyone
+        message = report_email.compose(report, to, cc=cc)
         message.send()
-        self.stdout.write(f"Sent \"{message.subject}\" to {len(to)} "
-                          f"{'person' if len(to) == 1 else 'people'}.")  # addresses are not printed: public logs
+        count = len(to) + len(cc)
+        self.stdout.write(f"Sent \"{message.subject}\" to {count} "
+                          f"{'person' if count == 1 else 'people'}.")  # addresses are not printed: public logs

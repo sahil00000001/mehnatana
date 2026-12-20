@@ -15,10 +15,10 @@ from core.models import AuditLog
 from employees.models import Employee
 
 NOON = datetime(2026, 12, 18, 6, 30, tzinfo=dt_timezone.utc)  # 12:00 IST
-OWNER, CLIENT = "owner@example.com", "client@example.com"
+OWNER, CLIENT, COPY = "owner@example.com", "client@example.com", "copy@example.com"
 
 
-@override_settings(REPORT_EMAIL_TO=[OWNER, CLIENT], ALERT_EMAIL_TO=[OWNER], EMAIL_HOST_USER="reports@example.com",
+@override_settings(REPORT_EMAIL_TO=[OWNER, CLIENT], REPORT_EMAIL_CC=[COPY], ALERT_EMAIL_TO=[OWNER], EMAIL_HOST_USER="reports@example.com",
                    DEVELOPER_NAME="Sahil", DEVELOPER_EMAIL="dev@example.com", DEVELOPER_PHONE="+91 90000 00000")
 class DailyReportTest(TestCase):
     @classmethod
@@ -45,6 +45,7 @@ class DailyReportTest(TestCase):
         self.report()
         [message] = mail.outbox
         self.assertEqual(message.to, [OWNER, CLIENT])
+        self.assertEqual(message.cc, [COPY])
         self.assertEqual(message.subject, "PayCore daily report · Fri 18 Dec 2026 · 1 change · All systems healthy")
         html = message.alternatives[0][0]
         for words in ("What was done", "Activity through the day", "Server health", "Database storage",
@@ -76,6 +77,7 @@ class DailyReportTest(TestCase):
         self.work()
         self.report("--only-to-owner")
         self.assertEqual(mail.outbox[0].to, [OWNER])
+        self.assertEqual(mail.outbox[0].cc, [])  # a test is not copied to anyone
 
     def test_no_id_or_bank_numbers_reach_the_email(self):
         self.work("employee.update", {"changes": {"pan": ["ABCDE1234F", "PQRSX6789Z"],

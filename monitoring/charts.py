@@ -51,7 +51,7 @@ def _png(fig):
 
 
 def activity_png(changes_by_hour, start):
-    """24 bars: changes made in each hour from 22:00 IST. The busiest hour carries its number."""
+    """24 bars: changes made in each hour from 23:00 IST. The busiest hour carries its number."""
     plt = _plt()
     from matplotlib.ticker import MaxNLocator
 

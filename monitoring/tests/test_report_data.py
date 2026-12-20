@@ -1,4 +1,4 @@
-"""What the daily report says: the 10 PM to 10 PM window, real work only, plain sentences, health and storage."""
+"""What the daily report says: the 11 PM to 11 PM window, real work only, plain sentences, health and storage."""
 from datetime import date, datetime, timedelta, timezone as dt_timezone
 
 from django.test import TestCase
@@ -13,19 +13,24 @@ from monitoring.models import HealthCheck
 
 UTC = dt_timezone.utc
 DAY = date(2026, 12, 18)
-START = datetime(2026, 12, 17, 16, 30, tzinfo=UTC)  # 22:00 IST on the 17th
+START = datetime(2026, 12, 17, 17, 30, tzinfo=UTC)  # 23:00 IST on the 17th
 NOON = datetime(2026, 12, 18, 6, 30, tzinfo=UTC)    # 12:00 IST on the 18th
 
 
 class WindowTest(TestCase):
-    def test_window_is_ten_pm_to_ten_pm_india_time(self):
-        self.assertEqual(report_data.window(DAY), (START, datetime(2026, 12, 18, 16, 30, tzinfo=UTC)))
+    def test_window_is_eleven_pm_to_eleven_pm_india_time(self):
+        self.assertEqual(report_data.window(DAY), (START, datetime(2026, 12, 18, 17, 30, tzinfo=UTC)))
 
     def test_late_start_after_midnight_still_reports_the_intended_day(self):
-        self.assertEqual(report_data.default_day(datetime(2026, 12, 18, 19, 5, tzinfo=UTC)), DAY)
+        # GitHub started the 22:00 job at 01:26 IST on 20-12-2026; hours late must still report the day before
+        self.assertEqual(report_data.default_day(datetime(2026, 12, 18, 19, 56, tzinfo=UTC)), DAY)  # 01:26 IST
+        self.assertEqual(report_data.default_day(datetime(2026, 12, 19, 5, 29, tzinfo=UTC)), DAY)   # 10:59 IST
 
     def test_on_time_start_reports_today(self):
-        self.assertEqual(report_data.default_day(datetime(2026, 12, 18, 16, 31, tzinfo=UTC)), DAY)
+        self.assertEqual(report_data.default_day(datetime(2026, 12, 18, 17, 31, tzinfo=UTC)), DAY)  # 23:01 IST
+
+    def test_a_test_run_in_the_afternoon_reports_today(self):
+        self.assertEqual(report_data.default_day(datetime(2026, 12, 18, 9, 0, tzinfo=UTC)), DAY)  # 14:30 IST
 
 
 class ReportDataTest(TestCase):
@@ -76,7 +81,7 @@ class ReportDataTest(TestCase):
                             for line in section.lines), section.lines)
         self.assertTrue(any("₹5,000" in line and self.emp.full_name in line for line in section.lines), section.lines)
         self.assertEqual(sum(report.changes_by_hour), 2)
-        self.assertEqual(report.changes_by_hour[14], 2)  # 12:00 IST is 14 hours after 22:00
+        self.assertEqual(report.changes_by_hour[13], 2)  # 12:00 IST is 13 hours after 23:00
 
     def test_changed_values_are_never_shown_only_field_names(self):
         entry = self.log("employee.update", obj=self.emp, details={"changes": {

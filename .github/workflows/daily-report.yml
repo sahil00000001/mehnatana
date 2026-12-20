@@ -1,13 +1,15 @@
-# Every night at 10 PM India time: email the day's report (22:00 yesterday to 22:00 today) to the owner and the
-# client, but only on days when someone changed something (logins and page views do not count).
+# Every night at 11 PM India time: email the day's report (23:00 yesterday to 23:00 today) to the owner and the
+# client (copied to REPORT_EMAIL_CC), but only on days when someone changed something (logins and page views do
+# not count). GitHub starts scheduled jobs when it has room, sometimes hours late (the 22:00 job once started at
+# 01:26); a late start still reports the right day. For an exact time, see README_RUN.md ("Daily report on time").
 # Run it by hand from the Actions tab to send a test: pick "yes" for "Send even if nothing changed" and
 # "Only to the owner".
-# Secrets: DATABASE_URL, SMTP_USER, SMTP_PASSWORD, REPORT_EMAIL_TO, ALERT_EMAIL_TO (README_RUN.md).
+# Secrets: DATABASE_URL, SMTP_USER, SMTP_PASSWORD, REPORT_EMAIL_TO, REPORT_EMAIL_CC, ALERT_EMAIL_TO (README_RUN.md).
 name: Daily report
 
 on:
   schedule:
-    - cron: "30 16 * * *"   # 16:30 UTC = 22:00 IST
+    - cron: "30 17 * * *"   # 17:30 UTC = 23:00 IST (India is UTC+5:30)
   workflow_dispatch:
     inputs:
       date:
@@ -56,6 +58,7 @@ jobs:
           EMAIL_HOST_USER: ${{ secrets.SMTP_USER }}
           EMAIL_HOST_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
           REPORT_EMAIL_TO: ${{ secrets.REPORT_EMAIL_TO }}
+          REPORT_EMAIL_CC: ${{ secrets.REPORT_EMAIL_CC }}
           ALERT_EMAIL_TO: ${{ secrets.ALERT_EMAIL_TO }}
           REPORT_DATE: ${{ inputs.date }}
           SEND_EVEN_IF_QUIET: ${{ inputs.send_even_if_quiet }}

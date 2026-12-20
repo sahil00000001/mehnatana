@@ -249,6 +249,7 @@ else:
 # ------------------------------------------------------------ monitoring (see README_RUN.md)
 # Used by the GitHub jobs "Keep the database up" and "Daily report", not by the pages of the app.
 REPORT_EMAIL_TO = env_list("REPORT_EMAIL_TO")    # daily report: owner and client
+REPORT_EMAIL_CC = env_list("REPORT_EMAIL_CC")    # daily report: copied to these (GitHub secret, not in the code)
 ALERT_EMAIL_TO = env_list("ALERT_EMAIL_TO")      # alerts: owner only
 REPORT_FROM_NAME = env("REPORT_FROM_NAME", APP_NAME)
 SITE_URL = env("SITE_URL", "https://mypaycore.vercel.app").rstrip("/")

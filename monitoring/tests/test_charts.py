@@ -5,7 +5,7 @@ from django.test import SimpleTestCase
 
 from monitoring import charts
 
-START = datetime(2026, 12, 17, 16, 30, tzinfo=dt_timezone.utc)
+START = datetime(2026, 12, 17, 17, 30, tzinfo=dt_timezone.utc)
 END = START + timedelta(days=1)
 PNG = b"\x89PNG"
 
