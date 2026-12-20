@@ -97,6 +97,7 @@ tfoot { display: table-footer-group; }
 
 .payslip .slip-details td { padding: 0.5mm 1mm; }
 .payslip .slip-note { margin: 0.8mm 0; font-size: 9.5pt; }
+.payslip .slip-advance { border: 1px solid #000; padding: 1mm 2mm; }
 .payslip.compact { padding: 2.5mm 3.5mm; font-size: 8.6pt; line-height: 1.22; }
 .payslip.compact .letterhead { padding-bottom: 1.5mm; margin-bottom: 2mm; }
 .payslip.compact .letterhead .lh-name { font-size: 13pt; }
@@ -107,6 +108,7 @@ tfoot { display: table-footer-group; }
 .payslip.compact .foot { margin-top: 4mm; font-size: 8pt; }
 
 table.print.register th { font-size: 7.5pt; }
+table.print.register th.group { text-align: center; }
 table.print.register td.sign, table.print.register th.sign { width: 22mm; }
 table.print.cash-list td { height: 11mm; vertical-align: middle; }
 table.print .sign-wide { width: 55mm; }

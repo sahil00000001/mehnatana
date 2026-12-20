@@ -38,7 +38,7 @@
 
   <div class="net">{% translate "NET WAGES PAID" %}: ₹ {{ line.net_pay|inr }} &nbsp; ({{ line.net_pay|words }})</div>
   {% if company.payslip_show_employer and slip.employer_paid %}<p class="slip-note">{% translate "Employer also paid" %}: {% for label, amount in slip.employer_paid %}{{ label }} {{ amount|inr }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
-  <p class="slip-note">{% translate "Advance balance after this month" %}: ₹ {{ slip.advance_balance|inr }}</p>
+  {% if slip.advance %}{% include "reports/_advance_note.html" with advance=slip.advance cls="slip-note" %}{% else %}<p class="slip-note">{% translate "Advance balance after this month" %}: ₹ {{ slip.advance_balance|inr }}</p>{% endif %}
   {% if line.remarks %}<p class="slip-note">{% translate "Remarks" %}: {{ line.remarks }}</p>{% endif %}
   {% if company.payslip_note %}<p class="slip-note slip-custom-note">{{ company.payslip_note }}</p>{% endif %}
   <div class="foot"><span>{% translate "This is a computer-generated wage slip." %}</span><span>{% translate "Employer / Pay-in-charge" %}</span></div>

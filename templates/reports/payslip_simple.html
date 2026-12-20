@@ -34,7 +34,7 @@
   </table>
   <p class="ps-small">{% translate "In words" %}: {{ line.net_pay|words }}</p>
   {% if company.payslip_show_employer and slip.employer_paid %}<p class="ps-small">{% translate "Employer also paid" %}: {% for label, amount in slip.employer_paid %}{{ label }} {{ amount|inr }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
-  {% if slip.advance_balance %}<p class="ps-small">{% translate "Advance balance after this month" %}: ₹ {{ slip.advance_balance|inr }}</p>{% endif %}
+  {% if slip.advance %}{% include "reports/_advance_note.html" with advance=slip.advance cls="ps-small" %}{% elif slip.advance_balance %}<p class="ps-small">{% translate "Advance balance after this month" %}: ₹ {{ slip.advance_balance|inr }}</p>{% endif %}
   {% if line.remarks %}<p class="ps-small">{% translate "Remarks" %}: {{ line.remarks }}</p>{% endif %}
   {% if company.payslip_note %}<p class="ps-small ps-note">{{ company.payslip_note }}</p>{% endif %}
 

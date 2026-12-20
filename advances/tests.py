@@ -171,3 +171,31 @@ class SalarySheetColumnsTest(AdvanceCase):
         data = self.client.get(reverse("payroll:preview", args=[NOV]),
                                {"method": service.BY_DAYS, "emp": emp.pk, "days": "27"}).json()
         self.assertEqual(data["figures"]["advance"], 3000)
+
+    def test_register_says_the_advance_is_cut_from_salary(self):
+        page = self.client.get(reverse("reports:register", args=[NOV]))
+        self.assertContains(page, "Deductions (cut from salary)")
+        self.assertContains(page, '<th colspan="7" class="group">Deductions (cut from salary)</th>', html=False)
+
+
+class PayslipTest(AdvanceCase):
+    """Each person's payslip says plainly what was cut for the advance."""
+
+    def test_every_design_shows_the_advance_cut(self):
+        self.give(amount="15000", cut="3000")
+        line = self.line()
+        for style in ("CLASSIC", "MODERN", "SIMPLE"):
+            self.srks.payslip_style = style
+            self.srks.save()
+            with self.subTest(style=style):
+                page = self.client.get(reverse("reports:payslip", args=[NOV, line.pk]))
+                self.assertContains(page, "Advance salary")
+                self.assertContains(page, "₹15,000 taken")
+                self.assertContains(page, "on 20-11-2026")
+                self.assertContains(page, "Cut from this month's salary: <strong>₹3,000</strong>")
+                self.assertContains(page, "Still to be cut: ₹12,000")
+
+    def test_no_advance_note_for_people_without_one(self):
+        line = self.line("E005")
+        page = self.client.get(reverse("reports:payslip", args=[NOV, line.pk]))
+        self.assertNotContains(page, "Cut from this month")

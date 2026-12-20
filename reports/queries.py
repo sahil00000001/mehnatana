@@ -93,6 +93,31 @@ def advance_balances(run, lines):
     return {pk: max(ZERO, value) for pk, value in out.items()}
 
 
+def advance_summaries(run, lines):
+    """What a payslip says about advances, per employee id: the advances still being repaid in this month
+    ([(date given, amount)]), what was due before the month, what this salary cuts and what is left after it.
+    Only people with an advance due this month are in it."""
+    by_emp = {l.employee_id: l for l in lines}
+    out = {}
+    advances = (
+        Advance.objects.filter(company=run.company, employee_id__in=by_emp, date_given__lte=run.month_end)
+        .annotate(before=Coalesce(Sum("recoveries__amount", filter=Q(recoveries__month__lt=run.month)), ZERO))
+        .order_by("date_given", "id")
+    )
+    for adv in advances:
+        due = adv.amount - adv.before
+        if due <= 0:
+            continue
+        item = out.setdefault(adv.employee_id, {"taken": [], "before": ZERO})
+        item["taken"].append((adv.date_given, adv.amount))
+        item["before"] += due
+    for pk, item in out.items():
+        item["cut"] = by_emp[pk].advance
+        item["after"] = max(ZERO, item["before"] - item["cut"])
+        item["taken_total"] = sum((amount for _d, amount in item["taken"]), ZERO)
+    return out
+
+
 # ---------------------------------------------------------------- reminders
 SWITCHES = {"PF": "pf_enabled", "ESI": "esi_enabled", "TDS": "tds_enabled", "PT": "pt_enabled"}
 

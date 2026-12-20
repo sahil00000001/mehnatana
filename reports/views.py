@@ -157,7 +157,9 @@ def dashboard(request):
 # ---------------------------------------------------------------- payslips (Form V)
 def _payslip_page(request, run, lines, single=False):
     balances = queries.advance_balances(run, lines)
-    slips = [payslip_design.slip_context(line, balances.get(line.employee_id, ZERO)) for line in lines]
+    summaries = queries.advance_summaries(run, lines)
+    slips = [payslip_design.slip_context(line, balances.get(line.employee_id, ZERO), summaries.get(line.employee_id))
+             for line in lines]
     two = run.company.payslip_two_per_page and not single
     groups = [slips[i:i + 2] for i in range(0, len(slips), 2)] if two else [[s] for s in slips]
     issue_date = timezone.localtime(run.finalised_at).date() if run.finalised_at else timezone.localdate()
@@ -195,6 +197,7 @@ REGISTER_COLUMNS = [
     ("PF", "ee_pf"), ("ESI", "ee_esi"), ("PT", "pt"), ("TDS", "tds"), ("Advance salary", "advance"),
     ("Other ded.", "other_deduction_amt"), ("Total ded.", "total_deductions"), ("Net", "net_pay"),
 ]
+REGISTER_FIELDS = [f for _h, f in REGISTER_COLUMNS]
 
 
 @company_required
@@ -207,6 +210,9 @@ def register(request, month):
         "title": _("Register of Wages — %(month)s — %(company)s") % {"month": run.label,
                                                                      "company": run.company.trade_name},
         "run": run, "company": run.company, "rows": rows, "headers": [h for h, _f in REGISTER_COLUMNS],
+        # heading groups: earnings up to Gross, then what is cut from salary up to Total ded., then Net
+        "earnings_count": REGISTER_FIELDS.index("gross") + 1,
+        "deductions_count": REGISTER_FIELDS.index("total_deductions") - REGISTER_FIELDS.index("gross"),
         "total_values": [totals[f] for _h, f in REGISTER_COLUMNS], "today": timezone.localdate(),
         "back_url": reverse("payroll:month", args=[run.month]), **_print_flags(run),
     })

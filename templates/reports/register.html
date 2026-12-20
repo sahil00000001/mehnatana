@@ -7,11 +7,14 @@
   <p class="lh-sub">{{ company.legal_name }}, {{ company.address }}{% if company.lin %} · LIN {{ company.lin }}{% endif %}</p>
   <table class="print small register">
     <thead>
-      <tr><th>{% translate "Sl" %}</th><th>{% translate "Code" %}</th><th>{% translate "Name" %}</th><th>{% translate "Designation" %}</th>
-        <th>{% translate "Location" %}</th>
-        <th class="num">{% translate "Paid days" %}</th><th class="num">{% translate "LOP" %}</th>
-        {% for h in headers %}<th class="num">{{ h }}</th>{% endfor %}
-        <th class="sign">{% translate "Signature / Thumb" %}</th></tr>
+      <tr><th rowspan="2">{% translate "Sl" %}</th><th rowspan="2">{% translate "Code" %}</th><th rowspan="2">{% translate "Name" %}</th><th rowspan="2">{% translate "Designation" %}</th>
+        <th rowspan="2">{% translate "Location" %}</th>
+        <th rowspan="2" class="num">{% translate "Paid days" %}</th><th rowspan="2" class="num">{% translate "LOP" %}</th>
+        <th colspan="{{ earnings_count }}" class="group">{% translate "Earnings" %}</th>
+        <th colspan="{{ deductions_count }}" class="group">{% translate "Deductions (cut from salary)" %}</th>
+        <th rowspan="2" class="num">{{ headers|last }}</th>
+        <th rowspan="2" class="sign">{% translate "Signature / Thumb" %}</th></tr>
+      <tr>{% for h in headers %}{% if not forloop.last %}<th class="num">{{ h }}</th>{% endif %}{% endfor %}</tr>
     </thead>
     <tbody>
     {% for row in rows %}

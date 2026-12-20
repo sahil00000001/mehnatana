@@ -1,0 +1,6 @@
+{% load i18n mtn %}{# The advance on a payslip, in words: taken, cut from this salary, still to be cut. cls: the design's note class. #}
+<p class="{{ cls }} slip-advance"><strong>{% translate "Advance salary" %}:</strong>
+  {% blocktranslate with amount=advance.taken_total|inr %}₹{{ amount }} taken{% endblocktranslate %}
+  ({% for d, a in advance.taken %}{% if advance.taken|length > 1 %}₹{{ a|inr }} {% endif %}{% blocktranslate with date=d|dmy %}on {{ date }}{% endblocktranslate %}{% if not forloop.last %}, {% endif %}{% endfor %}).
+  {% translate "Cut from this month's salary" %}: <strong>₹{{ advance.cut|inr }}</strong>.
+  {% translate "Still to be cut" %}: ₹{{ advance.after|inr }}.</p>

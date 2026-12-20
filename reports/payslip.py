@@ -32,8 +32,10 @@ def template_for(company):
     return STYLE_TEMPLATES.get(company.payslip_style, STYLE_TEMPLATES["CLASSIC"])
 
 
-def slip_context(line, advance_balance):
-    """Everything one payslip shows, read from the frozen PayrollLine (never recalculated)."""
+def slip_context(line, advance_balance, advance=None):
+    """Everything one payslip shows, read from the frozen PayrollLine (never recalculated).
+
+    advance: queries.advance_summaries() for this person (None: no advance due this month)."""
     s = line.emp_snapshot
     other_label = _("Other")
     if line.other_deduction_reason:
@@ -50,7 +52,7 @@ def slip_context(line, advance_balance):
     ]
     deductions = [
         (_("Provident Fund"), line.ee_pf), (_("ESI"), line.ee_esi), (_("Professional Tax"), line.pt),
-        (_("Income Tax (TDS)"), line.tds), (_("Advance recovery"), line.advance),
+        (_("Income Tax (TDS)"), line.tds), (_("Advance salary"), line.advance),
         (other_label, line.other_deduction_amt),
     ]
     earnings_shown = [e for i, e in enumerate(earnings) if i == 0 or e[1] or e[2]]
@@ -69,6 +71,7 @@ def slip_context(line, advance_balance):
         "earnings": earnings_shown,
         "deductions": deductions_shown,
         "advance_balance": advance_balance,
+        "advance": advance,
         "employer_paid": employer_paid,
     }
 

@@ -82,7 +82,9 @@ class FinalisedMonthTest(DemoTestCase):
 
     def test_payslip_advance_balance(self):
         response = self.client.get(reverse("reports:payslip", args=[NOV, self.line("E001").pk]))
-        self.assertContains(response, "Advance balance after this month: ₹ 4,000")
+        self.assertContains(response, "₹5,000 taken")  # demo: 5,000 given on 10-10-2026, 1,000 a month
+        self.assertContains(response, "Cut from this month's salary: <strong>₹1,000</strong>")
+        self.assertContains(response, "Still to be cut: ₹4,000")
 
     def test_all_payslips(self):
         response = self.client.get(reverse("reports:payslips", args=[NOV]))
