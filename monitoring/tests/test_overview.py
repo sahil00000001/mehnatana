@@ -59,10 +59,12 @@ class OverviewTest(DemoTestCase):
 
     def test_last_24_hours_as_hourly_blocks(self):
         self.snapshot()
-        now = timezone.now()
+        # half past the hour: run in the first 5 minutes of an hour, "5 minutes ago" was in the hour before
+        now = timezone.now().replace(minute=30, second=0, microsecond=0)
         HealthCheck.objects.create(source="github", ok=True, db_ms=9, checked_at=now - timedelta(minutes=5))
         HealthCheck.objects.create(source="github", ok=False, checked_at=now - timedelta(hours=3, minutes=5))
-        health = overview.build()["health"]
+        with mock.patch("django.utils.timezone.now", return_value=now):
+            health = overview.build()["health"]
         self.assertEqual(len(health["hours"]), 24)
         self.assertEqual(health["hours"][-1]["state"], "ok")
         self.assertEqual(health["hours"][-4]["state"], "failed")
