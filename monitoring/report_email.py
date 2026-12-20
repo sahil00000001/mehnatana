@@ -82,6 +82,11 @@ def context(report):
         "day_label": report.day.strftime("%A, %d %B %Y").replace(" 0", " "),
         "period": f"{start:%d %b, %I %p} to {end:%d %b %Y, %I %p} IST".replace(" 0", " "),
         "healthy": report.status == "healthy",
+        "salary_checks": report.salary_checks,
+        "salary_note": (f"{_plural(len(report.salary_checks), 'salary row does', 'salary rows do')} not add up. "
+                        "Do not pay from them until they are put right."
+                        if report.salary_checks else
+                        "Every salary row in every company adds up: gross, deductions, net pay and take-home."),
         "tiles": tiles,
         "sections": report.sections,
         "timeline": report.timeline,

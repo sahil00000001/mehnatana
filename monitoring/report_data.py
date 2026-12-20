@@ -95,6 +95,14 @@ class Storage:
 
 
 @dataclass
+class WrongRow:
+    company: str
+    month: str
+    who: str
+    what: str
+
+
+@dataclass
 class Report:
     day: date
     start: datetime
@@ -108,6 +116,7 @@ class Report:
     health: Health
     storage: Storage
     kpis: dict
+    salary_checks: list = field(default_factory=list)  # [WrongRow]: salary rows that do not add up
 
     @property
     def quiet(self):
@@ -116,7 +125,8 @@ class Report:
     @property
     def status(self):
         h = self.health
-        return "problems" if (h.failed or h.restores or h.restore_failures or h.site_failures) else "healthy"
+        failing = h.failed or h.restores or h.restore_failures or h.site_failures or self.salary_checks
+        return "problems" if failing else "healthy"
 
 
 def _real_work(start, end):
@@ -156,6 +166,26 @@ def _health(start, end):
     h.site_failures = sum(r.site_ok is False for r in readings)
     h.points = [(r.checked_at, r.db_ms if r.ok else None, r.ok) for r in readings]
     return h
+
+
+def _salary_checks():
+    """Every saved salary row of every real company, read back against payroll/integrity.py (added 20-12-2026
+    after a take-home row paid the advance back as incentive). Months already finalised are checked too."""
+    from payroll.integrity import line_problems
+    from payroll.models import PayrollLine
+
+    made_up = Q()
+    for prefix in MADE_UP_LIN:
+        made_up |= Q(company__lin__startswith=prefix)
+    found = []
+    lines = (PayrollLine.objects.exclude(made_up).select_related("company", "run")
+             .order_by("company__trade_name", "run__month", "employee__emp_code"))
+    for line in lines.iterator(chunk_size=500):
+        problems = line_problems(line)
+        if problems:
+            found.append(WrongRow(company=line.company.trade_name, month=line.run.label,
+                                  who=f"{line.code} {line.name}", what="; ".join(problems)))
+    return found
 
 
 def _storage(start, end):
@@ -213,4 +243,4 @@ def build(day):
     }
     return Report(day=day, start=start, end=end, entries=entries, logins=logins, sections=sections,
                   timeline=timeline, more=max(0, len(entries) - MAX_TIMELINE), changes_by_hour=by_hour,
-                  health=health, storage=storage, kpis=kpis)
+                  health=health, storage=storage, kpis=kpis, salary_checks=_salary_checks())

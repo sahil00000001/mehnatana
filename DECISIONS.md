@@ -393,3 +393,26 @@ Asked for by the owner for every company and every employee.
 - **Daily report at 11 PM IST**, window 23:00 to 23:00, copied to `REPORT_EMAIL_CC`. The late email was not a
   time zone mistake: GitHub started the 22:00 IST job 3 h 26 min late. A start up to 12 hours late still reports
   the right day.
+- **By take-home, the advance is cut from the amount written** (found on NGTS27's November row). The salary is
+  worked out for the amount as before (days, Basic, incentive, ESI, PF) and the advance is then cut, so the person
+  is paid the amount less the advance. Before, the incentive grew by the advance, so nothing was really cut. An
+  other deduction (uniform, fine, loan) is cut the same way. Income tax stays inside the amount, like ESI and PF.
+  Finalised months are not touched (the ESI correction skips any row whose take-home would change).
+- **Change one person (Edit) keeps a take-home row by take-home.** The page used to drop the amount and pay the row
+  by days present from the profile salary, which changed Basic, incentive and gross. `service.update_line` keeps the amount
+  too, so no other caller can drop it.
+- **Every salary row must add up** (`payroll/integrity.py`), so a mistake like NGTS27's cannot reach the salary
+  sheet again: gross = the earnings, total deductions = PF + ESI + PT + tax + advance + other deduction, net pay =
+  gross less deductions and never below zero, employer cost = gross + the employer's PF and ESI, paid + unpaid days
+  = the days of the month, the advance and other deduction cut = the ones written, and by take-home net pay = the
+  amount less the advance and other deduction. Every path that works a row out ends in `fill_line`, which refuses
+  to save a row that fails (the page says so and nothing is saved). The month page, the register and the daily
+  report (section "Salary checks", status NEEDS ATTENTION) list any saved row that fails, finalised months too.
+- **Draft months follow calculation fixes.** Each row keeps the calculation version it was saved with
+  (`engine.ENGINE_VERSION`, now 1.6). A draft month with an older row is worked out again the first time it is
+  shown (month page, months list, home, register, payslips and the other reports), logged as `payroll.refresh`.
+  Raise the version with every change to how a row is worked out. Finalised months never change: `finalise` works
+  the month out again before it locks it anyway.
+- **Live check on 20-12-2026:** all 135 saved rows of the four companies (October and November) added up; the one
+  wrong row was NGTS27's November row (the advance paid back as incentive).
+

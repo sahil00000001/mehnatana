@@ -80,6 +80,13 @@
   </table>
 </td></tr>
 
+<!-- Salary checks -->
+<tr><td style="padding:24px 24px 0;">
+  <div style="font-size:12px;font-weight:700;color:#6B7280;text-transform:uppercase;letter-spacing:.08em;border-bottom:1px solid #E5E7EB;padding-bottom:8px;">Salary checks</div>
+  <div style="font-size:13px;margin:8px 0 6px;{% if salary_checks %}color:#8B1E1E;font-weight:700;{% else %}color:#6B7280;{% endif %}">{{ salary_note }}</div>
+  {% if salary_checks %}<ul style="margin:0;padding-left:20px;font-size:13px;color:#111827;">{% for r in salary_checks %}<li>{{ r.company }}, {{ r.month }}, {{ r.who }}: {{ r.what }}.</li>{% endfor %}</ul>{% endif %}
+</td></tr>
+
 <!-- Storage -->
 <tr><td style="padding:24px 24px 0;">
   <div style="font-size:12px;font-weight:700;color:#6B7280;text-transform:uppercase;letter-spacing:.08em;border-bottom:1px solid #E5E7EB;padding-bottom:8px;">Database storage</div>

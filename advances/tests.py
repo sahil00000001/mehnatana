@@ -10,6 +10,7 @@ from openpyxl import load_workbook
 from companies.models import MinimumWage
 from core.testing import NOV, DemoTestCase
 from payroll import service
+from payroll.forms import LineForm
 
 from .models import Advance, AdvanceRecovery
 
@@ -73,7 +74,13 @@ class DraftMonthFollowsTest(AdvanceCase):
         page = self.give(cut="0")
         self.assertContains(self.client.get(page.url), "The monthly cut is ₹0")
 
-    def test_take_home_stays_exact_with_the_cut(self):
+class TakeHomeAdvanceTest(AdvanceCase):
+    """A month worked out by take-home (NGTS27 on 20-12-2026: take-home ₹18,341, advance ₹15,000). The advance is
+    cut from the amount written, so the person gets the take-home less the advance; the salary itself (Basic,
+    incentive, gross, ESI) does not change. Changing the row with Edit keeps it worked out by take-home."""
+
+    def setUp(self):
+        super().setUp()
         self.srks.amount_paid_mode = "GROSS"
         self.srks.save()
         MinimumWage.objects.filter(state=self.srks.state, effective_from=date(2026, 10, 1)).delete()
@@ -83,9 +90,45 @@ class DraftMonthFollowsTest(AdvanceCase):
         _rows, errors, _started = service.entry_page(self.srks, NOV, service.BY_TAKE_HOME, typed)
         self.assertEqual(errors, {})
         service.save_entry_page(self.srks, NOV, service.BY_TAKE_HOME, typed, self.user)
+        self.before = self.line()
+
+    def assert_salary_unchanged(self, line):
+        for field in ("paid_days", "earned_basic", "incentive_pay", "gross", "ee_esi", "ee_pf"):
+            self.assertEqual(getattr(line, field), getattr(self.before, field), field)
+
+    def test_the_advance_is_cut_from_the_take_home(self):
+        self.assertEqual(self.before.net_pay, D(14000))
         self.give(cut="2000")
         line = self.line()
-        self.assertEqual((line.advance_deduction, line.take_home, line.net_pay), (D(2000), D(14000), D(14000)))
+        self.assertEqual((line.take_home, line.advance, line.net_pay), (D(14000), D(2000), D(12000)))
+        self.assert_salary_unchanged(line)
+
+    def test_the_whole_advance_in_one_month(self):
+        self.give(amount="13000", cut="13000")
+        line = self.line()
+        self.assertEqual((line.advance, line.net_pay), (D(13000), D(1000)))
+        self.assert_salary_unchanged(line)
+
+    def test_an_advance_bigger_than_the_take_home_is_refused_for_the_row(self):
+        page = self.give(amount="15000", cut="15000")
+        self.assertEqual(self.line().advance, D(0))  # row left as it was, with a message
+        self.assertContains(self.client.get(page.url), "Change the row for November 2026")
+
+    def test_editing_the_row_keeps_it_by_take_home(self):
+        line = self.before
+        data = {k: ("" if v is None else v) for k, v in LineForm.initial_from(line).items()}
+        data["advance"] = "2000"
+        Advance.objects.create(company=self.srks, employee=line.employee, date_given=GIVEN, amount=5000,
+                               monthly_installment=0)
+        response = self.client.post(reverse("payroll:line_edit", args=[NOV, line.pk]), data)
+        self.assertEqual(response.status_code, 302)
+        line = self.line()
+        self.assertEqual((line.take_home, line.advance, line.net_pay), (D(14000), D(2000), D(12000)))
+        self.assert_salary_unchanged(line)
+
+    def test_the_edit_page_says_the_row_is_by_take_home(self):
+        page = self.client.get(reverse("payroll:line_edit", args=[NOV, self.before.pk]))
+        self.assertContains(page, "worked out by take-home (₹14,000)")
 
 
 class GivenOnceTest(AdvanceCase):
@@ -199,3 +242,27 @@ class PayslipTest(AdvanceCase):
         line = self.line("E005")
         page = self.client.get(reverse("reports:payslip", args=[NOV, line.pk]))
         self.assertNotContains(page, "Cut from this month")
+
+
+class NgtsNovemberTest(AdvanceCase):
+    """The live NGTS27 row of November 2026, by take-home: Unskilled minimum wage 20,358, no PF, take-home 18,341,
+    advance 15,000 given on 15-11-2026 (cut 15,000). Before the fix the row showed gross 33,479 and net 18,341."""
+
+    def test_jitendras_november_row(self):
+        self.srks.amount_paid_mode = "GROSS"
+        self.srks.save()
+        MinimumWage.objects.filter(state=self.srks.state).delete()
+        MinimumWage.objects.create(state=self.srks.state, effective_from=date(2026, 4, 1), unskilled=D(20358),
+                                   semi_skilled=D(22000), skilled=D(24000), highly_skilled=D(26000))
+        emp = self.employee("E002")
+        emp.skill_category, emp.pf_member, emp.eps_member = "Unskilled", False, False
+        emp.save()
+        typed = {e.pk: (None, D(18341) if e.pk == emp.pk else D(20000))
+                 for e in service.employees_for_month(self.srks, NOV)}
+        service.save_entry_page(self.srks, NOV, service.BY_TAKE_HOME, typed, self.user)
+        self.give(amount="15000", cut="15000", given="15-11-2026")
+        line = self.line()
+        self.assertEqual(
+            (line.paid_days, line.earned_basic, line.incentive_pay, line.gross, line.ee_esi, line.advance,
+             line.total_deductions, line.net_pay, line.take_home),
+            (D(27), D(18322), D(157), D(18479), D(138), D(15000), D(15138), D(3341), D(18341)))

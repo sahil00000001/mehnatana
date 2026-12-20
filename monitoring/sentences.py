@@ -132,6 +132,7 @@ def describe(entry):
         "payroll.payment_undo": lambda: f"Marked {_count(d.get('employees'), 'employee', 'employees')} as not paid for {month}",
         "payroll.line_edit": lambda: f"Changed the {month} salary line of {emp()}",
         "payroll.esi_correction": lambda: f"Corrected employee ESI for {month} ({_count(d.get('employees'), 'employee', 'employees')})",
+        "payroll.refresh": lambda: f"Worked out the draft month {month} again with the latest calculation",
         "employee.create": lambda: f"Added employee {emp()}" + (" from Excel" if d.get("source") == "upload" else ""),
         "employee.update": lambda: _with_fields(f"Updated {emp()}", _fields(entry, d, "employees.Employee")),
         "employee.upload": lambda: (f"Uploaded the employee list ({d.get('added', 0)} added, {d.get('updated', 0)} "

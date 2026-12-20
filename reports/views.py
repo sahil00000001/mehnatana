@@ -22,7 +22,7 @@ from core.formatting import add_months, fmt_date, month_label, month_short, tax_
 from core.tenancy import NoSalaryMonth, company_get, company_required, page
 from employees.models import Employee, OpeningBalance, SalaryRevision
 from excel_io.common import as_number, table_workbook, xlsx_response
-from payroll import engine, service
+from payroll import engine, integrity, service
 from payroll.models import PayrollLine, PayrollRun
 
 from core.notices import notices_for
@@ -39,6 +39,8 @@ def _run(request, month):
     run = PayrollRun.objects.filter(company=request.company, month=month).first()
     if run is None:
         raise NoSalaryMonth(month)
+    # A draft saved before a calculation fix is worked out again before any report reads it.
+    run.refresh_problem = service.refresh_if_stale(run)
     return run
 
 
@@ -113,6 +115,7 @@ def dashboard(request):
     today = timezone.localdate()
     open_month = service.first_open_month(company)
     open_run = PayrollRun.objects.filter(company=company, month=open_month).first()
+    service.refresh_if_stale(open_run)
     uploaded = bool(open_run and open_run.lines.exists())
     label = month_label(open_month)
     steps = [
@@ -215,6 +218,7 @@ def register(request, month):
         "deductions_count": REGISTER_FIELDS.index("total_deductions") - REGISTER_FIELDS.index("gross"),
         "total_values": [totals[f] for _h, f in REGISTER_COLUMNS], "today": timezone.localdate(),
         "back_url": reverse("payroll:month", args=[run.month]), **_print_flags(run),
+        "wrong_rows": integrity.row_problems(lines), "refresh_problem": run.refresh_problem,
     })
 
 

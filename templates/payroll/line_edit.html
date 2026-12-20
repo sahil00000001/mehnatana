@@ -3,6 +3,7 @@
 <div class="box">
   <p><strong>{{ line.code }} {{ line.name }}</strong> — {{ line.emp_snapshot.designation }}. {% blocktranslate with d=line.days_in_month %}Days in this month: {{ d }}.{% endblocktranslate %}</p>
   <p class="muted">{% translate "Now:" %} {% translate "gross" %} ₹{{ line.gross|inr }}, {% translate "net pay" %} ₹{{ line.net_pay|inr }}.</p>
+  {% if line.take_home is not None %}<p class="msg msg-info">{% blocktranslate with amount=line.take_home|inr %}This row is worked out by take-home (₹{{ amount }}): the days are worked out from that amount, and an advance or other deduction written here is cut from it. To change the amount, use Change by take-home on the month page.{% endblocktranslate %}</p>{% endif %}
 </div>
 <form method="post" class="form" novalidate>
   {% csrf_token %}

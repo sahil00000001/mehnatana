@@ -9,6 +9,7 @@
     <li>{% translate "For ESI-covered people, ESI is 0.75% of their ESI wages, rounded up, as on the ESIC portal. PF (for PF members) is calculated on Basic." %}</li>
     <li>{% translate "PayCore lowers the paid days until Basic less employee ESI and PF fits the amount. The incentive covers the remaining deductions and makes take-home exact." %}</li>
     <li>{% translate "Paid days here are calculated from the take-home amount; they are not an attendance record. They may be fewer even when the person worked the full month." %}</li>
+    <li>{% translate "An advance or other deduction is cut from the amount written: the person is paid the amount less the advance (see Advance salary) and the other deduction." %}</li>
   </ul>
   <p class="muted">{% translate "The amount can be different every month. 0 paid days means the person is not paid this month." %}
     <a href="{% url 'payroll:by_days' month %}">{% translate "Work out by days present instead" %}</a></p>

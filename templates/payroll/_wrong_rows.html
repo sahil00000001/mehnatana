@@ -1,0 +1,11 @@
+{% load i18n %}{% if wrong_rows %}
+<div class="error-summary sums-wrong no-print" role="alert">
+  <p><strong>{% blocktranslate count n=wrong_rows|length %}{{ n }} row does not add up. Do not pay from it until it is put right:{% plural %}{{ n }} rows do not add up. Do not pay from them until they are put right:{% endblocktranslate %}</strong></p>
+  <ul>{% for line, problems in wrong_rows %}<li>{{ line.code }} {{ line.name }}: {{ problems|join:"; " }}.</li>{% endfor %}</ul>
+  <p>{% if run.is_final %}{% translate "Reopen the month and save the row again." %}{% else %}{% translate "Open the row with Change and save it again." %}{% endif %} {% translate "If it stays, tell the PayCore team." %}</p>
+</div>
+{% endif %}{% if refresh_problem %}
+<div class="error-summary no-print" role="alert">
+  <p><strong>{% translate "This month was saved with an older calculation and could not be worked out again:" %}</strong> {{ refresh_problem }}</p>
+</div>
+{% endif %}

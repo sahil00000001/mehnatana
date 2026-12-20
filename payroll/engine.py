@@ -18,9 +18,11 @@ from datetime import date, timedelta
 from decimal import Decimal as D, ROUND_HALF_UP, ROUND_CEILING, ROUND_FLOOR
 from typing import Optional
 
-ENGINE_VERSION = "1.5"  # 1.1: salary per working day (weekly offs) as a divisor; 1.2: incentive in the structure;
+ENGINE_VERSION = "1.6"  # 1.1: salary per working day (weekly offs) as a divisor; 1.2: incentive in the structure;
 # 1.3: a fixed employee ESI amount (take-home method); 1.4: a fixed Basic for the month (take-home method);
-# 1.5: PF wage override (take-home method)
+# 1.5: PF wage override (take-home method); 1.6: by take-home, the advance and other deduction are cut from the
+# amount (service.match_take_home). Raise it with every change to how a row is worked out: draft months saved with
+# an older version are worked out again when they are next shown (service.refresh_if_stale).
 
 ZERO = D("0")
 HUNDRED = D("100")

@@ -14,7 +14,7 @@ from excel_io.errors import forget_failed_upload, marked_file_response, remember
 from excel_io.parsers import SheetError, parse_monthly, read_upload
 from statutory.rates import MissingRate
 
-from . import service
+from . import integrity, service
 from .payments import payment_totals
 from .forms import LineForm, ReopenForm, UploadForm
 from .models import PayrollLine, PayrollRun
@@ -24,7 +24,12 @@ from .warnings import message_for
 def _check_month(request, month):
     if month < request.company.payroll_start_month:
         raise Http404
-    return PayrollRun.objects.filter(company=request.company, month=month).first()
+    run = PayrollRun.objects.filter(company=request.company, month=month).first()
+    problem = service.refresh_if_stale(run)  # a draft saved before a calculation fix is worked out again
+    if problem:
+        messages.error(request, _("This month was saved with an older calculation and could not be worked out "
+                                  "again: %(problem)s") % {"problem": problem})
+    return run
 
 
 def _kind(month):
@@ -50,6 +55,7 @@ def _note_texts(line):
 def months(request):
     rows = []
     for month, run in service.month_rows(request.company):
+        service.refresh_if_stale(run)
         totals = run.totals() if run is not None and run.lines.exists() else None
         rows.append({"month": month, "run": run, "totals": totals})
     return page(request, "payroll/months.html", _("Monthly Salary"),
@@ -61,7 +67,7 @@ def _month_context(request, month, run, **extra):
     company = request.company
     blocker = service.upload_blocker(company, month)
     lines, totals, only_notes = [], None, request.GET.get("notes") == "1"
-    notes_count = 0
+    notes_count, wrong_rows = 0, []
     if run is not None:
         lines = list(run.lines.select_related("employee").order_by("employee__emp_code"))
         if lines:
@@ -69,12 +75,14 @@ def _month_context(request, month, run, **extra):
         for line in lines:
             line.note_texts = _note_texts(line)
         notes_count = sum(1 for l in lines if l.warnings)
+        wrong_rows = integrity.row_problems(lines)
         if only_notes:
             lines = [l for l in lines if l.warnings]
     has_lines = totals is not None
     context = {
         "month": month, "run": run, "label": month_label(month), "blocker": blocker, "lines": lines,
         "totals": totals, "has_lines": has_lines, "only_notes": only_notes, "notes_count": notes_count,
+        "wrong_rows": wrong_rows,
         "full": request.GET.get("full") == "1",
         "splits_gross": company.amount_paid_mode == Company.AmountPaid.GROSS,
         "is_final": bool(run and run.is_final), "upload_form": UploadForm(),
@@ -175,6 +183,9 @@ def line_edit(request, month, line_id):
     form = LineForm(request.POST or None, initial=LineForm.initial_from(line))
     if request.method == "POST" and form.is_valid():
         row = form.row_input()
+        # A row worked out by take-home stays so: the amount written on the take-home page is kept (the days are
+        # worked out from it). Before 20-12-2026 this page dropped it and paid the row by days present instead.
+        row.take_home = line.take_home
         try:
             ctx = service.RunContext(request.company, month)
         except MissingRate as exc:

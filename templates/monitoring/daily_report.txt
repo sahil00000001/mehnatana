@@ -15,6 +15,10 @@ SERVER HEALTH
 {{ health_note }}
 {% for label, value in health_stats %}- {{ label }}: {{ value }}
 {% endfor %}
+SALARY CHECKS
+{{ salary_note }}
+{% for r in salary_checks %}- {{ r.company }}, {{ r.month }}, {{ r.who }}: {{ r.what }}.
+{% endfor %}
 DATABASE STORAGE
 {{ storage.used }} used of {{ storage.limit }}{% if storage.pct %} ({{ storage.pct }}%){% endif %}, {{ storage.left }} left. {{ storage.level_words }}.
 {% for kind in storage.kinds %}- {{ kind.label }}: {{ kind.size }} ({{ kind.pct }}%)

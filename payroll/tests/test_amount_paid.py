@@ -135,8 +135,9 @@ class TakeHomePageTest(SplitCase):
         self.post(DEC, pay_E001="12000")
         e1 = self.line("E001", DEC)
         # 21 days would leave 13,791 - ESI 104 - PF 1,655 = 12,032 in hand, more than 12,000: so 20 days.
-        self.assertEqual((e1.paid_days, e1.earned_basic, e1.ee_esi, e1.ee_pf, e1.net_pay),
-                         (D(20), D(13134), D(99), D(1576), D(12000)))
+        # E001's demo advance (1,000 a month) is then cut from the 12,000 written: 11,000 is paid.
+        self.assertEqual((e1.paid_days, e1.earned_basic, e1.ee_esi, e1.ee_pf, e1.advance, e1.net_pay),
+                         (D(20), D(13134), D(99), D(1576), D(1000), D(11000)))
         self.post(DEC, pay_E001="40000")
         self.assertEqual(self.line("E001", DEC).ee_pf, D(2443))
 

@@ -1,6 +1,7 @@
 {% extends "print_base.html" %}{% load i18n mtn %}
 {% block toolbar %}{% if run.is_final %}<a href="{% url 'reports:register_xlsx' run.month %}">{% translate "Download Excel" %}</a>{% endif %}{% endblock %}
 {% block content %}
+{% include "payroll/_wrong_rows.html" %}
 <div class="sheet landscape">
   {% if draft %}<div class="watermark">{% translate "DRAFT — not final" %}</div>{% endif %}
   <h1 class="doc-title">{{ title }}</h1>

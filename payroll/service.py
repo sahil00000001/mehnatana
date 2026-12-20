@@ -25,7 +25,7 @@ from core.formatting import (
 from employees.models import Employee, OpeningBalance, SalaryRevision
 from statutory.rates import MissingRate, rates_for_month
 
-from . import checks, engine
+from . import checks, engine, integrity
 from .models import PayrollLine, PayrollRun
 
 ZERO = D("0")
@@ -345,6 +345,11 @@ def match_take_home(ctx, emp, row, paid_days=None):
     the remaining net-pay gap. PF is on Basic; employee ESI is 0.75% of the person's
     ESI wages, rounded up, exactly as the ESIC portal works it out (it was a fixed
     ₹158 until 15-11-2026, which is right only for ₹21,000 of wages).
+
+    An advance and an other deduction are cut from the amount written (20-12-2026): the salary (days, Basic,
+    incentive, gross, ESI, PF) is worked out for the amount without them, and the person is paid the amount less
+    the advance and the other deduction. Before, the incentive grew by them, so nothing was really cut from the pay.
+    Income tax stays inside the amount, like ESI and PF.
     """
     full, target = ctx.minimum_wage(emp), row.take_home
     if not full:
@@ -363,7 +368,7 @@ def match_take_home(ctx, emp, row, paid_days=None):
         row.other_reason = ""
         row.tds_override = ZERO
 
-    def run(incentive, paid_days, contributions_only=False):
+    def run(incentive, paid_days, contributions_only=False, with_cuts=False):
         used_row = days_row(ctx, emp, D(paid_days), RowInput() if contributions_only else row)
         used_row.ot_hours = ZERO
         used_row.ot_amount = None
@@ -375,6 +380,9 @@ def match_take_home(ctx, emp, row, paid_days=None):
         inp.pf_wage_override = inp.basic
         inp.incentive = incentive
         inp.increment = ZERO
+        if not with_cuts:  # matched without them, then cut from the amount (below)
+            inp.advance = ZERO
+            inp.other_deduction = ZERO
         settings = ctx.settings
         if contributions_only:
             inp.advance = ZERO
@@ -412,6 +420,7 @@ def match_take_home(ctx, emp, row, paid_days=None):
                              "least ₹%(least)s must be paid in hand. Write that much or more.") % {
             "amount": indian_format(target), "days": plain_number(line.paid_days), "parts": " − ".join(parts),
             "least": indian_format(line.net_pay)})
+    incentive = ZERO
     if line is None or line.net_pay < target:
         incentive = target - (line.net_pay if line is not None else ZERO)
         for _step in range(80):
@@ -422,8 +431,13 @@ def match_take_home(ctx, emp, row, paid_days=None):
             incentive = max(ZERO, incentive + gap)
         if line is None:
             raise ValueError(f"{emp.emp_code}: deductions are more than earnings")
+    exact = line.net_pay == target
+    if row.advance or row.other_deduction:  # cut from the amount written: the same salary, less the cuts
+        line, structure, used_row = run(incentive, paid_days, with_cuts=True)
+        if line is None:
+            raise ValueError(f"{emp.emp_code}: deductions are more than earnings")
     used_row.take_home = target
-    return line, structure, used_row, line.net_pay == target
+    return line, structure, used_row, exact
 
 
 def compute(ctx, emp, row):
@@ -648,6 +662,11 @@ def fill_line(line, ctx, emp, row, result, used, warnings):
         setattr(line, field_name, getattr(result, attr))
     line.warnings = warnings
     line.engine_version = engine.ENGINE_VERSION
+    problems = integrity.line_problems(line)
+    if problems:  # never saved: every path that works a row out ends here
+        raise PayrollError(_("%(code)s %(name)s: the figures do not add up (%(problems)s), so nothing was saved. "
+                             "Please tell the PayCore team.") % {
+            "code": emp.emp_code, "name": emp.full_name, "problems": "; ".join(problems)})
     return line
 
 
@@ -747,6 +766,8 @@ def update_line(run, line, row, user, request=None):
         emp = next((e for e in ctx.employees if e.pk == line.employee_id), None)
         if emp is None:
             raise PayrollError(_("This employee is not paid in %(month)s.") % {"month": run.label})
+        if row.take_home is None:  # a row worked out by take-home stays so (the month's pages never mix methods)
+            row.take_home = line.take_home
         errors = check_row(ctx, emp, row, strict=True)
         if errors:
             raise PayrollError(" ".join(m for _k, m in errors))
@@ -1207,6 +1228,25 @@ def correct_take_home_esi(run):
             "employee_esi_before": sum((old for _l, old in changed), ZERO),
             "employee_esi_after": sum((l.ee_esi for l, _old in changed), ZERO)}, company=run.company)
     return changed, skipped
+
+
+def refresh_if_stale(run):
+    """A draft month saved before a calculation fix is worked out again with the fixed rules the first time it is
+    shown (each row keeps the calculation version it was saved with). Finalised months never change.
+
+    Returns None, or why the month could not be worked out again (its rows are then shown as they were saved).
+    """
+    if run is None or run.is_final:
+        return None
+    if not run.lines.exclude(engine_version=engine.ENGINE_VERSION).exists():
+        return None
+    try:
+        recompute_run(run)
+    except (PayrollError, MissingRate) as exc:
+        return str(exc)
+    audit(None, "payroll.refresh", run, {"month": str(run.month), "version": engine.ENGINE_VERSION},
+          company=run.company)
+    return None
 
 
 def recalculate_drafts(company):
