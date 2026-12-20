@@ -19,6 +19,7 @@ HELP = {
     "date_of_joining": _("The first day of work."),
     "reports_to": _("The person's manager. Leave empty for the person at the top."),
     "nature_of_duties": _("The main work in a few words. Printed on the appointment letter."),
+    "work_location": _("Where the person works, like New Delhi. Shown in the salary sheet and the register."),
     "pan": _("Needed for income tax. Like ABCDE1234F."),
     "aadhaar": _("Optional. Saved only if the person agrees (tick the box below)."),
     "aadhaar_consent": _("The employee has agreed to give the Aadhaar number."),
@@ -62,7 +63,7 @@ class EmployeeForm(ModelErrorsOnPage, IndianDatesMixin, forms.ModelForm):
         (_("Personal"), ["emp_code", "first_name", "surname", "relation_type", "relation_name", "gender",
                          "date_of_birth", "mobile", "email", "address"]),
         (_("Job"), ["date_of_joining", "designation_name", "department_name", "reports_to", "employment_type",
-                    "skill_category", "nature_of_duties"]),
+                    "skill_category", "work_location", "nature_of_duties"]),
         (_("Salary per month"), SALARY_FIELDS),
         (_("PF / ESI / Tax"), ["pf_member", "eps_choice", "eps_member", "uan", "name_as_per_uan", "esic_ip_no",
                                "esi_override", "is_pwd", "pt_exempt", "tax_regime", "old_regime_deductions_annual"]),
@@ -92,7 +93,7 @@ class EmployeeForm(ModelErrorsOnPage, IndianDatesMixin, forms.ModelForm):
         fields = [
             "emp_code", "first_name", "surname", "relation_type", "relation_name", "gender", "date_of_birth",
             "mobile", "email", "address", "date_of_joining", "reports_to",
-            "employment_type", "skill_category", "nature_of_duties", "pan", "aadhaar", "aadhaar_consent", "uan",
+            "employment_type", "skill_category", "work_location", "nature_of_duties", "pan", "aadhaar", "aadhaar_consent", "uan",
             "name_as_per_uan", "esic_ip_no", "payment_mode", "bank_name", "bank_account_no", "ifsc", "pf_member",
             "eps_member", "esi_override", "is_pwd", "pt_exempt", "tax_regime", "old_regime_deductions_annual",
         ]

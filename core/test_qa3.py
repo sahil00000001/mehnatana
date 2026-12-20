@@ -163,25 +163,25 @@ class ShopWithoutPfTest(DemoTestCase):
 
 
 class AdvanceFixesTest(DemoTestCase):
-    def test_new_advance_after_the_sheet_is_uploaded_says_where_to_change_it(self):
+    """An advance given or changed after the sheet is uploaded goes into the draft month at once (it used to stay
+    out, with only a hint; see DECISIONS.md, 20-12-2026)."""
+
+    def test_new_advance_after_the_sheet_is_uploaded_goes_into_the_month(self):
         emp = self.employee("E002")
         response = self.client.post(reverse("advances:add"), {
             "employee": emp.pk, "date_given": "2026-11-05", "amount": "3000", "monthly_installment": "1500",
             "note": "Medical"}, follow=True)
-        self.assertContains(response, "The salary sheet for November 2026 is already uploaded")
+        self.assertContains(response, "₹1,500 advance is cut from Sunita Devi&#x27;s salary for November 2026.")
         line = PayrollLine.objects.get(run__company=self.srks, run__month=NOV, employee=emp)
-        self.assertContains(response, reverse("payroll:line_edit", args=[NOV, line.pk]))
-        self.assertContains(response, "to ₹1,500")
+        self.assertEqual(line.advance_deduction, 1500)
 
-    def test_no_hint_when_the_month_already_has_it(self):
+    def test_a_changed_cut_goes_into_the_month(self):
         adv = Advance.objects.filter(company=self.srks, status="OPEN").select_related("employee").first()
         line = PayrollLine.objects.get(run__company=self.srks, run__month=NOV, employee=adv.employee)
-        response = self.client.post(reverse("advances:detail", args=[adv.pk]),
-                                    {"monthly_installment": str(int(line.advance_deduction))}, follow=True)
-        self.assertNotContains(response, "is already uploaded")
-        response = self.client.post(reverse("advances:detail", args=[adv.pk]),
-                                    {"monthly_installment": str(int(line.advance_deduction) + 500)}, follow=True)
-        self.assertContains(response, "The salary sheet for November 2026 is already uploaded")
+        new = int(line.advance_deduction) + 500
+        self.client.post(reverse("advances:detail", args=[adv.pk]), {"monthly_installment": str(new)})
+        line.refresh_from_db()
+        self.assertEqual(line.advance_deduction, new)
 
 
 class AmountMessageTest(DemoTestCase):

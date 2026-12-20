@@ -29,6 +29,21 @@
     var message = event.target.getAttribute("data-confirm");
     if (message && !window.confirm(message)) {
       event.preventDefault();
+      return;
     }
+    // Forms sent only once (Save pressed twice, or a slow page): the second press does nothing.
+    if (event.target.hasAttribute("data-submit-once")) {
+      if (event.target.getAttribute("data-sent") === "1") {
+        event.preventDefault();
+      } else {
+        event.target.setAttribute("data-sent", "1");
+      }
+    }
+  });
+
+  // Coming back with the browser's Back button: the form can be sent again.
+  window.addEventListener("pageshow", function () {
+    var sent = document.querySelectorAll("form[data-sent]");
+    for (var i = 0; i < sent.length; i++) { sent[i].removeAttribute("data-sent"); }
   });
 })();

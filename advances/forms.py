@@ -1,3 +1,5 @@
+import uuid
+
 from django import forms
 from django.db.models import Q
 from django.utils import timezone
@@ -12,7 +14,9 @@ from .models import Advance
 class AdvanceForm(ModelErrorsOnPage, IndianDatesMixin, forms.ModelForm):
     amount = whole_rupees(_("Amount given ₹"), required=True)
     monthly_installment = whole_rupees(_("Cut every month ₹"), required=True,
-                                       help_text=_("This amount is filled in the monthly sheet until the advance is repaid."))
+                                       help_text=_("This amount is cut from salary every month until the advance is "
+                                                   "repaid. Write 0 to start cutting later."))
+    submit_token = forms.UUIDField(widget=forms.HiddenInput, required=False)
 
     class Meta:
         model = Advance
@@ -26,6 +30,8 @@ class AdvanceForm(ModelErrorsOnPage, IndianDatesMixin, forms.ModelForm):
         self.fields["employee"].queryset = Employee.objects.filter(working, company=company).order_by("emp_code")
         self.fields["employee"].label_from_instance = lambda e: f"{e.full_name} ({e.emp_code})"
         self.fields["employee"].empty_label = _("— choose —")
+        if not self.is_bound:
+            self.initial["submit_token"] = uuid.uuid4()
 
     def clean_date_given(self):
         given = self.cleaned_data["date_given"]
@@ -41,6 +47,10 @@ class AdvanceForm(ModelErrorsOnPage, IndianDatesMixin, forms.ModelForm):
         if amount and instalment and instalment > amount:
             self.add_error("monthly_installment", _("The monthly cut cannot be more than the advance."))
         return data
+
+    def save(self, commit=True):
+        self.instance.submit_token = self.cleaned_data.get("submit_token")
+        return super().save(commit=commit)
 
 
 class InstalmentForm(forms.Form):

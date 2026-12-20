@@ -19,6 +19,8 @@ class Advance(CompanyOwned):
     monthly_installment = money(verbose_name=_("monthly instalment"))
     note = models.CharField(_("note"), max_length=200, blank=True)
     status = models.CharField(_("status"), max_length=6, choices=Status.choices, default=Status.OPEN)
+    # One per Give advance form: the same form sent twice (Save pressed twice) saves one advance.
+    submit_token = models.UUIDField(null=True, blank=True, unique=True, editable=False)
 
     class Meta:
         db_table = "mtn_advance"

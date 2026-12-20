@@ -491,7 +491,7 @@ def parse_employees(data, company):
                 if kind == "money" and value is not None and value < 0:
                     err(key, _("Cannot be a negative number."))
                     continue
-                if key in ("department", "designation") and len(value or "") > 100:
+                if key in ("department", "designation", "work_location") and len(value or "") > 100:
                     err(key, _("Write at most 100 letters."))
                     continue
                 if key == "reports_to" and value:

@@ -188,6 +188,14 @@ class PayrollLine(CompanyOwned):
         return self.emp_snapshot.get("name", "")
 
     @property
+    def work_location(self):
+        """Where the person worked: as saved with the month, else (months worked out before it was kept) the
+        employee's place now."""
+        if "work_location" in self.emp_snapshot:
+            return self.emp_snapshot["work_location"]
+        return self.employee.work_location
+
+    @property
     def rate_allowances(self):
         return self.rate_hra + self.rate_conveyance + self.rate_other
 

@@ -147,6 +147,7 @@ def describe(entry):
         "advance.create": lambda: (f"Gave an advance of {_money(d.get('amount'))} to {emp()}"
                                    + (f" ({_money(d['instalment'])} a month)" if d.get("instalment") else "")),
         "advance.instalment": lambda: f"Changed the monthly advance cut of {emp()}",
+        "advance.delete": lambda: f"Deleted an advance of {_money(d.get('amount'))} given to {emp()}",
         "leave.opening": lambda: f"Saved opening leave balances ({_count(d.get('changed'), 'change', 'changes')})",
         "leave.correct": lambda: f"Corrected the leave of {emp()}",
         "leave.delete": lambda: f"Removed a leave entry of {emp()}",

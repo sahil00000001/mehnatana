@@ -49,6 +49,7 @@
       <th class="num">{% translate "Basic" %}</th><th class="num">{% translate "Incentive" %}</th>
       <th class="num">{% translate "Gross" %}</th>
       <th class="num">{% translate "ESI (emp)" %}</th><th class="num">{% translate "PF (emp)" %}</th>
+      <th class="num">{% translate "Advance salary" %}</th>
       <th class="num">{% translate "Take-home" %}</th>
     </tr></thead>
     <tbody>
@@ -68,14 +69,15 @@
         <td class="num fig" data-k="gross" data-v="{{ r.result.gross|default_if_none:'' }}">{% if r.result %}{{ r.result.gross|inr }}{% else %}—{% endif %}</td>
         <td class="num fig" data-k="ee_esi" data-v="{{ r.result.ee_esi|default_if_none:'' }}">{% if r.result %}{{ r.result.ee_esi|inr }}{% else %}—{% endif %}</td>
         <td class="num fig" data-k="ee_pf" data-v="{{ r.result.ee_pf|default_if_none:'' }}">{% if r.result %}{{ r.result.ee_pf|inr }}{% else %}—{% endif %}</td>
+        <td class="num fig" data-k="advance" data-v="{{ r.result.advance|default_if_none:'' }}">{% if r.result %}{{ r.result.advance|inr }}{% else %}—{% endif %}</td>
         <td class="num fig strong" data-k="net_pay" data-v="{{ r.result.net_pay|default_if_none:'' }}">{% if r.result %}{{ r.result.net_pay|inr }}{% else %}—{% endif %}</td>
       </tr>
-      <tr class="row-note{% if r.errors %} row-error{% else %} has-notes{% endif %}" data-note-for="{{ r.emp.pk }}"{% if not r.errors and not r.notes %} hidden{% endif %}><td></td><td colspan="9">
+      <tr class="row-note{% if r.errors %} row-error{% else %} has-notes{% endif %}" data-note-for="{{ r.emp.pk }}"{% if not r.errors and not r.notes %} hidden{% endif %}><td></td><td colspan="10">
         {% for e in r.errors %}<div class="field-error">{{ e }}</div>{% endfor %}
         {% for n in r.notes %}<div>{{ n }}</div>{% endfor %}
       </td></tr>
     {% empty %}
-      <tr><td colspan="10">{% translate "No one is paid this month." %}</td></tr>
+      <tr><td colspan="11">{% translate "No one is paid this month." %}</td></tr>
     {% endfor %}
     </tbody>
     {% if rows %}
@@ -86,6 +88,7 @@
       <td class="num fig" data-total="gross" data-v="{{ totals.gross }}">{{ totals.gross|inr }}</td>
       <td class="num fig" data-total="ee_esi" data-v="{{ totals.ee_esi }}">{{ totals.ee_esi|inr }}</td>
       <td class="num fig" data-total="ee_pf" data-v="{{ totals.ee_pf }}">{{ totals.ee_pf|inr }}</td>
+      <td class="num fig" data-total="advance" data-v="{{ totals.advance }}">{{ totals.advance|inr }}</td>
       <td class="num fig strong" data-total="net_pay" data-v="{{ totals.net_pay }}">{{ totals.net_pay|inr }}</td>
     </tr></tfoot>
     {% endif %}

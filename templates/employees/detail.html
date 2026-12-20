@@ -67,6 +67,7 @@
   <tr><th>{% translate "Date of leaving" %}</th><td>{% if emp.date_of_leaving %}{{ emp.date_of_leaving|dmy }} · {{ emp.get_leaving_reason_display }}{% if emp.resignation_date %} · {% blocktranslate with d=emp.resignation_date|dmy %}resignation letter {{ d }}{% endblocktranslate %}{% endif %}{% else %}—{% endif %}</td></tr>
   <tr><th>{% translate "Designation" %}</th><td>{{ emp.designation }}</td></tr>
   <tr><th>{% translate "Department" %}</th><td>{{ emp.department|default:"" }}</td></tr>
+  <tr><th>{% translate "Work location" %}</th><td>{{ emp.work_location|default:"—" }}</td></tr>
   <tr><th>{% translate "Reports to" %}</th><td>{% if emp.reports_to %}<a href="{% url 'employees:detail' emp.reports_to.pk %}">{{ emp.reports_to.full_name }}</a>{% else %}—{% endif %}</td></tr>
   <tr><th>{% translate "Type / skill" %}</th><td>{{ emp.get_employment_type_display }} · {{ emp.get_skill_category_display }}</td></tr>
 </table>

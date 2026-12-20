@@ -27,5 +27,13 @@
   <tbody>{% for r in recoveries %}<tr><td>{{ r.month|month_label }}{% if r.settlement_id %} · <a href="{% url 'settlements:detail' r.settlement_id %}">{% translate "Full and final settlement" %}</a>{% endif %}</td><td class="num">{{ r.amount|inr }}</td></tr>
   {% empty %}<tr><td colspan="2">{% translate "Nothing recovered yet." %}</td></tr>{% endfor %}</tbody>
 </table></div>
+{% if can_delete %}
+<h2>{% translate "Delete this advance" %}</h2>
+<p class="muted">{% translate "Only for an advance saved by mistake, for example saved twice. Nothing has been cut from it in a finalised month yet; the draft salary month is corrected at once." %}</p>
+<form method="post" action="{% url 'advances:delete' adv.pk %}" data-confirm="{% blocktranslate with amount=adv.amount|inr name=adv.employee.full_name %}Delete the advance of ₹{{ amount }} given to {{ name }}?{% endblocktranslate %}">
+  {% csrf_token %}
+  <button type="submit" class="btn">{% translate "Delete this advance" %}</button>
+</form>
+{% endif %}
 <p><a href="{% url 'advances:list' %}">{% translate "All advances" %}</a></p>
 {% endblock %}

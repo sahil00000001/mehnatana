@@ -367,3 +367,29 @@ Asked for by the owner for every company and every employee.
 
 - The test suite runs on SQLite. No PostgreSQL was available on the build machine, so the schema switch in `core/db.py` and the migrations have not yet been run against a real PostgreSQL or Supabase database. The first `migrate` against Supabase is that check (see README_RUN.md).
 - Docker images were not built on the build machine (Docker not installed).
+
+## Advances, work location and the daily report time (20-12-2026)
+
+- **Advances drive the draft months.** Giving an advance, changing its monthly cut or deleting it sets that
+  person's advance cut in every draft month to what is due (`service.follow_advances`) and works the row out
+  again, so the salary sheet, the register and the payslip show it at once. Before, the draft kept the figure
+  it had when it was entered, so a new advance (or one whose ₹0 cut was changed later) never reached the salary
+  sheet. This also replaces a cut typed in the Excel sheet for that person; other people are not touched.
+  A row that cannot take the cut (deductions more than the salary earned) is left as it was, with a message and a
+  link to the row. Finalised months never change.
+- **An advance given after the month** (dated in December while November is open) is still not cut in that month;
+  the message says it is cut from the next month onwards.
+- **A ₹0 monthly cut** is allowed (start cutting later), with a message that nothing will be cut until it is set.
+- **Saved once.** The Give advance form carries a one-time token kept in a unique column, so pressing Save twice
+  (or a slow page sent twice) saves one advance and both presses land on it. The form also ignores a second
+  press in the browser.
+- **Delete an advance** only while nothing has been cut from it in a finalised month or a full and final
+  settlement. The draft months are corrected at once.
+- **Work location** (`Employee.work_location`) is free text, no drop-down. Everyone, old and new, starts as
+  "New Delhi". It is in the employee form, the employee sheet (an empty cell or a missing column keeps the saved
+  place), and is frozen into each salary line, so a month shows where the person worked then.
+- **Salary sheet columns.** "Location" and "Advance salary" (the advance cut from that month's salary) are on
+  the month page (also without "all columns"), its Excel, the register (print and Excel) and the entry pages.
+- **Daily report at 11 PM IST**, window 23:00 to 23:00, copied to `REPORT_EMAIL_CC`. The late email was not a
+  time zone mistake: GitHub started the 22:00 IST job 3 h 26 min late. A start up to 12 hours late still reports
+  the right day.

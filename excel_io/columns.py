@@ -136,6 +136,10 @@ EMPLOYEE_COLUMNS = [
     ("leaving_reason", "Reason for Leaving", False, "choice:leaving_reason",
      "Needed with a Date of Leaving: Resigned, Terminated, Retired, Absconding, Deceased or Other.",
      "छोड़ने की तारीख के साथ ज़रूरी: Resigned, Terminated, Retired, Absconding, Deceased या Other।"),
+    # Last, so the columns before it keep their places in sheets filled earlier.
+    ("work_location", "Work Location", False, "text",
+     "Where the person works, like New Delhi. Empty = New Delhi for new staff; the saved place for others.",
+     "कर्मचारी कहाँ काम करता है, जैसे New Delhi। खाली = नए कर्मचारी के लिए New Delhi, बाकी के लिए पहले वाला।"),
 ]
 
 OPENING_COLUMNS = [

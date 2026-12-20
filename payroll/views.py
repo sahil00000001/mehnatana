@@ -250,9 +250,10 @@ def reopen(request, month):
                 _("Write why you are reopening the month, then press Reopen."), run=run, form=form, blockers=blockers)
 
 
-REVIEW_HEADERS = ["Emp Code", "Name", "Paid days", "LOP", "Gross", "PF (emp)", "ESI (emp)", "PT", "TDS", "Advance",
-                  "Other ded.", "Net pay", "Employer PF+EDLI+admin", "Employer ESI", "Total cost", "Notes"]
-REVIEW_MONEY = REVIEW_HEADERS[4:15]
+REVIEW_HEADERS = ["Emp Code", "Name", "Location", "Paid days", "LOP", "Gross", "PF (emp)", "ESI (emp)", "PT", "TDS",
+                  "Advance salary", "Other ded.", "Net pay", "Employer PF+EDLI+admin", "Employer ESI", "Total cost",
+                  "Notes"]
+REVIEW_MONEY = REVIEW_HEADERS[5:16]
 
 
 @company_required
@@ -261,16 +262,16 @@ def export(request, month):
     if run is None or not run.lines.exists():
         raise Http404
     lines = run.lines.select_related("employee").order_by("employee__emp_code")
-    rows = [[l.code, l.name, as_number(l.paid_days), as_number(l.lop), as_number(l.gross), as_number(l.ee_pf),
+    rows = [[l.code, l.name, l.work_location, as_number(l.paid_days), as_number(l.lop), as_number(l.gross), as_number(l.ee_pf),
              as_number(l.ee_esi), as_number(l.pt), as_number(l.tds), as_number(l.advance),
              as_number(l.other_deduction_amt), as_number(l.net_pay), as_number(l.employer_pf),
              as_number(l.er_esi), as_number(l.employer_cost), "; ".join(_note_texts(l))] for l in lines]
     t = run.totals()
-    totals = ["Total", f"{t['count']} employees", None, None, as_number(t["gross"]), as_number(t["ee_pf"]),
+    totals = ["Total", f"{t['count']} employees", None, None, None, as_number(t["gross"]), as_number(t["ee_pf"]),
               as_number(t["ee_esi"]), as_number(t["pt"]), as_number(t["tds"]), as_number(t["advance"]),
               as_number(t["other_deduction_amt"]), as_number(t["net_pay"]), as_number(t["employer_pf"]),
               as_number(t["er_esi"]), as_number(t["employer_cost"]),
               f"PF admin minimum top-up {as_number(run.pf_admin_topup)}" if run.pf_admin_topup else None]
     wb = table_workbook(month_label(month), REVIEW_HEADERS, rows, money_columns=REVIEW_MONEY, totals=totals,
-                        widths={"Name": 24, "Notes": 60})
+                        widths={"Name": 24, "Location": 16, "Notes": 60})
     return xlsx_response(wb, f"{request.company.code}_salary_table_{month:%Y-%m}.xlsx")

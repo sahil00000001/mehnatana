@@ -127,6 +127,8 @@ def save_employees(company, rows, user, request=None):
                 emp.aadhaar = row["aadhaar"]
             if row.get("old_regime_deductions_annual") is not None:
                 emp.old_regime_deductions_annual = row["old_regime_deductions_annual"]
+            if row.get("work_location"):  # empty or no column: the saved place (New Delhi for new staff)
+                emp.work_location = row["work_location"]
             if "department" in row or is_new:  # a sheet without the column keeps the saved department
                 emp.department = _lookup(Department, company, depts, row.get("department"), user)
             emp.designation = _lookup(Designation, company, desigs, row.get("designation"), user) or emp.designation

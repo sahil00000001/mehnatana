@@ -183,6 +183,7 @@ def employee_snapshot(emp):
         "relation_name": emp.relation_name,
         "designation": emp.designation.name if emp.designation_id else "",
         "department": emp.department.name if emp.department_id else "",
+        "work_location": emp.work_location,
         "doj": fmt_date(emp.date_of_joining),
         "dol": fmt_date(emp.date_of_leaving),
         "leaving_reason": emp.leaving_reason,
@@ -757,6 +758,52 @@ def update_line(run, line, row, user, request=None):
         audit(request, "payroll.line_edit", line, {"month": str(run.month), "employee": emp.emp_code,
                                                    "inputs": row.as_dict()}, company=run.company)
     return line
+
+
+def follow_advances(company, employee):
+    """An advance of `employee` was given, its monthly cut changed, or it was deleted: set the advance cut in each
+    draft month to what is due now and work the row out again, so the salary sheet and the register show it at
+    once. Finalised months never change.
+
+    Returns [{"run", "line", "due", "changed", "problem"}], oldest month first. A row that cannot take the cut (for
+    example deductions more than the salary earned) is left as it was, with the problem in words.
+    """
+    out = []
+    lines = (PayrollLine.objects.filter(company=company, employee=employee, run__status=PayrollRun.Status.DRAFT)
+             .select_related("run").order_by("run__month"))
+    for line in lines:
+        item = {"run": line.run, "line": line, "due": D(line.advance_deduction), "changed": False, "problem": None}
+        out.append(item)
+        try:
+            with transaction.atomic():
+                run = PayrollRun.objects.select_for_update().get(pk=line.run_id)
+                if run.is_final:
+                    out.remove(item)
+                    continue
+                ctx = RunContext(company, run.month)
+                emp = next((e for e in ctx.employees if e.pk == employee.pk), None)
+                if emp is None:
+                    out.remove(item)
+                    continue
+                item["due"] = due = ctx.suggested_advance(emp)
+                row = RowInput.from_line(line)
+                if row.advance == due:
+                    continue
+                row.advance = due
+                errors = check_row(ctx, emp, row)
+                if errors:
+                    item["problem"] = " ".join(m for _k, m in errors)
+                    continue
+                result, used, warnings = compute(ctx, emp, row)
+                fill_line(line, ctx, emp, row, result, used, warnings)
+                line.save()
+                update_run_pf_admin(run, ctx.rates, list(run.lines.all()))
+                run.save()
+                item["changed"] = True
+                item["due"] = line.advance_deduction  # what is cut (₹0 when no take-home is paid that month)
+        except (PayrollError, MissingRate) as exc:
+            item["problem"] = str(exc)
+    return out
 
 
 def days_row(ctx, emp, paid_days, base=None):

@@ -192,7 +192,7 @@ def payslip(request, month, line_id):
 REGISTER_COLUMNS = [
     ("Basic", "earned_basic"), ("DA", "earned_da"), ("HRA", "earned_hra"), ("Conv.", "earned_conveyance"),
     ("Other", "earned_other"), ("OT", "ot_pay"), ("Incentive", "incentive_pay"), ("Gross", "gross"),
-    ("PF", "ee_pf"), ("ESI", "ee_esi"), ("PT", "pt"), ("TDS", "tds"), ("Advance", "advance"),
+    ("PF", "ee_pf"), ("ESI", "ee_esi"), ("PT", "pt"), ("TDS", "tds"), ("Advance salary", "advance"),
     ("Other ded.", "other_deduction_amt"), ("Total ded.", "total_deductions"), ("Net", "net_pay"),
 ]
 
@@ -220,16 +220,17 @@ def register_xlsx(request, month):
         return blocked
     lines = _lines(run)
     totals = run.totals()
-    headers = ["Sl", "Code", "Name", "Designation", "Paid days", "LOP"] + [h for h, _f in REGISTER_COLUMNS] + ["Remarks"]
+    headers = (["Sl", "Code", "Name", "Designation", "Location", "Paid days", "LOP"] + [h for h, _f in REGISTER_COLUMNS]
+               + ["Remarks"])
     rows = [
-        [i, l.code, l.name, l.emp_snapshot.get("designation", ""), _n(l.paid_days), _n(l.lop)]
+        [i, l.code, l.name, l.emp_snapshot.get("designation", ""), l.work_location, _n(l.paid_days), _n(l.lop)]
         + [_n(getattr(l, f)) for _h, f in REGISTER_COLUMNS] + [l.remarks]
         for i, l in enumerate(lines, start=1)
     ]
-    total_row = ["", "", "Total", "", "", ""] + [_n(totals[f]) for _h, f in REGISTER_COLUMNS] + [""]
+    total_row = ["", "", "Total", "", "", "", ""] + [_n(totals[f]) for _h, f in REGISTER_COLUMNS] + [""]
     wb = table_workbook(f"Register {month_short(run.month)}", headers, rows,
                         money_columns=[h for h, _f in REGISTER_COLUMNS], totals=total_row,
-                        widths={"Name": 24, "Designation": 18, "Remarks": 30})
+                        widths={"Name": 24, "Designation": 18, "Location": 16, "Remarks": 30})
     return xlsx_response(wb, f"{run.company.code}_register_{run.month:%Y-%m}.xlsx")
 
 

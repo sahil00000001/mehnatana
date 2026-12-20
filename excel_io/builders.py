@@ -105,6 +105,7 @@ def employee_row(emp):
         "email": emp.email, "address": emp.address,
         "department": emp.department.name if emp.department_id else "",
         "designation": emp.designation.name if emp.designation_id else "",
+        "work_location": emp.work_location,
         "reports_to": emp.reports_to.emp_code if emp.reports_to_id else "",
         "employment_type": emp.employment_type, "skill_category": emp.skill_category,
         "nature_of_duties": emp.nature_of_duties, "pan": emp.pan,

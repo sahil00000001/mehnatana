@@ -39,6 +39,9 @@ class Designation(CompanyOwned):
         return self.name
 
 
+DEFAULT_WORK_LOCATION = "New Delhi"
+
+
 class Employee(CompanyOwned):
     class Relation(models.TextChoices):
         FATHER = "Father", _("Father")
@@ -119,6 +122,7 @@ class Employee(CompanyOwned):
     skill_category = models.CharField(_("skill category"), max_length=15, choices=Skill.choices,
                                       default=Skill.UNSKILLED)
     nature_of_duties = models.TextField(_("nature of duties"), blank=True)
+    work_location = models.CharField(_("work location"), max_length=100, blank=True, default=DEFAULT_WORK_LOCATION)
 
     # ---- statutory IDs
     pan = models.CharField(_("PAN"), max_length=10, blank=True, validators=[pan_validator])

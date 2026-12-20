@@ -28,7 +28,7 @@ from statutory.rates import MissingRate
 from . import service
 from .models import PayrollRun
 
-FIGURES = ("basic", "incentive", "gross", "ee_esi", "ee_pf", "net_pay")
+FIGURES = ("basic", "incentive", "gross", "ee_esi", "ee_pf", "advance", "net_pay")
 
 
 def _days(raw):
